@@ -6,12 +6,12 @@ default-members = ["lib/asimov-sdk"]
 resolver = "2"
 
 [workspace.package]
-version = "24.0.0-dev.7"
+version = "24.0.0-dev.8"
 authors = ["ASIMOV Project <support@asimov.sh>"]
 edition = "2021"
 rust-version = "1.70"
 description = "ASIMOV Software Development Kit (SDK) for Rust"
-#documentation = "https://github.com/AsimovPlatform/asimov.rs/blob/master/README.md"
+#documentation = "https://docs.rs/asimov-sdk/"
 readme = true
 homepage = "https://sdk.asimov.sh"
 repository = "https://github.com/AsimovPlatform/asimov.rs"
