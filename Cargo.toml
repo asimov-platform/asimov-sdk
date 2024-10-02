@@ -16,7 +16,7 @@ readme = true
 homepage = "https://sdk.asimov.sh"
 repository = "https://github.com/AsimovPlatform/asimov.rs"
 license = "Unlicense"
-keywords = []
+keywords = ["asimov", "ai", "sdk"]
 categories = []
 publish = true
 
