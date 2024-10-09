@@ -23,5 +23,4 @@ unstable = []
 
 [dependencies]
 dogma.workspace = true
-know.workspace = true
 stability.workspace = true
