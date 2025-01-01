@@ -6,7 +6,7 @@ default-members = ["lib/asimov-sdk"]
 resolver = "2"
 
 [workspace.package]
-version = "24.0.0-dev.22"
+version = "25.0.0-dev.0"
 authors = ["ASIMOV Project <support@asimov.sh>"]
 edition = "2021"
 rust-version = "1.81"
@@ -21,11 +21,11 @@ categories = []
 publish = true
 
 [workspace.dependencies]
-asimov-core = "24.0.0-dev.22"
-asimov-flow = "24.0.0-dev.22"
-asimov-protocol = "24.0.0-dev.22"
-asimov-sdk = "24.0.0-dev.22"
-asimov-sys = "24.0.0-dev.22"
+asimov-core = "25.0.0-dev.0"
+asimov-flow = "25.0.0-dev.0"
+asimov-protocol = "25.0.0-dev.0"
+asimov-sdk = "25.0.0-dev.0"
+asimov-sys = "25.0.0-dev.0"
 cfg_aliases = "0.2"
 dogma = { version = "0.1.1", default-features = false }
 know = { version = "0", default-features = true }
