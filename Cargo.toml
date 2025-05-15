@@ -11,7 +11,7 @@ default-members = [
 resolver = "2"
 
 [workspace.package]
-version = "25.0.0-dev.5"
+version = "25.0.0-dev.6"
 authors = ["ASIMOV Project <support@asimov.sh>"]
 edition = "2024"
 rust-version = "1.85"
@@ -26,33 +26,33 @@ categories = []
 publish = true
 
 [workspace.dependencies]
-asimov-account = "25.0.0-dev.5"
-asimov-agent = "25.0.0-dev.5"
-asimov-cache = "25.0.0-dev.5"
-asimov-config = "25.0.0-dev.5"
-asimov-construct = "25.0.0-dev.5"
-asimov-core = "25.0.0-dev.5"
-asimov-dataset = "25.0.0-dev.5"
-asimov-directory = "25.0.0-dev.5"
-asimov-env = "25.0.0-dev.5"
-asimov-flow = "25.0.0-dev.5"
-asimov-graph = "25.0.0-dev.5"
-asimov-ledger = "25.0.0-dev.5"
-asimov-module = "25.0.0-dev.5"
-asimov-ontology = "25.0.0-dev.5"
-asimov-patterns = "25.0.0-dev.5"
-asimov-platform = "25.0.0-dev.5"
-asimov-protocol = "25.0.0-dev.5"
-asimov-proxy = "25.0.0-dev.5"
-asimov-repository = "25.0.0-dev.5"
-asimov-runner = "25.0.0-dev.5"
-asimov-runtime = "25.0.0-dev.5"
-asimov-sdk = "25.0.0-dev.5"
-asimov-server = "25.0.0-dev.5"
-asimov-sys = "25.0.0-dev.5"
-asimov-token = "25.0.0-dev.5"
-asimov-universe = "25.0.0-dev.5"
-asimov-vault = "25.0.0-dev.5"
+asimov-account = "25.0.0-dev.6"
+asimov-agent = "25.0.0-dev.6"
+asimov-cache = "25.0.0-dev.6"
+asimov-config = "25.0.0-dev.6"
+asimov-construct = "25.0.0-dev.6"
+asimov-core = "25.0.0-dev.6"
+asimov-dataset = "25.0.0-dev.6"
+asimov-directory = "25.0.0-dev.6"
+asimov-env = "25.0.0-dev.6"
+asimov-flow = "25.0.0-dev.6"
+asimov-graph = "25.0.0-dev.6"
+asimov-ledger = "25.0.0-dev.6"
+asimov-module = "25.0.0-dev.6"
+asimov-ontology = "25.0.0-dev.6"
+asimov-patterns = "25.0.0-dev.6"
+asimov-platform = "25.0.0-dev.6"
+asimov-protocol = "25.0.0-dev.6"
+asimov-proxy = "25.0.0-dev.6"
+asimov-repository = "25.0.0-dev.6"
+asimov-runner = "25.0.0-dev.6"
+asimov-runtime = "25.0.0-dev.6"
+asimov-sdk = "25.0.0-dev.6"
+asimov-server = "25.0.0-dev.6"
+asimov-sys = "25.0.0-dev.6"
+asimov-token = "25.0.0-dev.6"
+asimov-universe = "25.0.0-dev.6"
+asimov-vault = "25.0.0-dev.6"
 async-trait = "0.1"
 axum = { version = "0.8", features = ["macros"] }
 axum-prometheus = { version = "0.8" }
@@ -82,7 +82,10 @@ protoflow-core = { version = "=0.4.1", default-features = false }
 rdf-model = { version = "0.2.2", default-features = false }
 stability = "0.2"
 thiserror = "2"
-tokio = { version = "1", default-features = false, features = [] }
+tokio = { version = "1", default-features = false, features = [
+    "io-util",
+    "rt",
+] }
 tokio-util = { version = "0.7", default-features = false }
 tracing = { version = "0.1" }
 typed-builder = "0.21"
