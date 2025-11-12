@@ -17,7 +17,7 @@ default-members = [
 resolver = "2"
 
 [workspace.package]
-version = "25.0.0"
+version = "25.0.1"
 authors = ["ASIMOV Project <support@asimov.sh>"]
 edition = "2024"
 rust-version = "1.85"
@@ -32,38 +32,38 @@ categories = []
 publish = true
 
 [workspace.dependencies]
-asimov-account = "25.0.0"
-asimov-agent = "25.0.0"
-asimov-cache = "25.0.0"
-asimov-config = "25.0.0"
-asimov-construct = "25.0.0"
-asimov-core = "25.0.0"
-asimov-dataset = "25.0.0"
-asimov-directory = "25.0.0"
-asimov-env = "25.0.0"
-asimov-flow = "25.0.0"
-asimov-graph = "25.0.0"
-asimov-huggingface = "25.0.0"
-asimov-installer = "25.0.0"
-asimov-ledger = "25.0.0"
-asimov-module = "25.0.0"
-asimov-ontology = "25.0.0"
-asimov-patterns = "25.0.0"
-asimov-platform = "25.0.0"
-asimov-prompt = "25.0.0"
-asimov-protocol = "25.0.0"
-asimov-proxy = "25.0.0"
-asimov-registry = "25.0.0"
-asimov-repository = "25.0.0"
-asimov-runner = "25.0.0"
-asimov-runtime = "25.0.0"
-asimov-sdk = "25.0.0"
-asimov-server = "25.0.0"
-asimov-snapshot = "25.0.0"
-asimov-sys = "25.0.0"
-asimov-token = "25.0.0"
-asimov-universe = "25.0.0"
-asimov-vault = "25.0.0"
+asimov-account = "25.0.1"
+asimov-agent = "25.0.1"
+asimov-cache = "25.0.1"
+asimov-config = "25.0.1"
+asimov-construct = "25.0.1"
+asimov-core = "25.0.1"
+asimov-dataset = "25.0.1"
+asimov-directory = "25.0.1"
+asimov-env = "25.0.1"
+asimov-flow = "25.0.1"
+asimov-graph = "25.0.1"
+asimov-huggingface = "25.0.1"
+asimov-installer = "25.0.1"
+asimov-ledger = "25.0.1"
+asimov-module = "25.0.1"
+asimov-ontology = "25.0.1"
+asimov-patterns = "25.0.1"
+asimov-platform = "25.0.1"
+asimov-prompt = "25.0.1"
+asimov-protocol = "25.0.1"
+asimov-proxy = "25.0.1"
+asimov-registry = "25.0.1"
+asimov-repository = "25.0.1"
+asimov-runner = "25.0.1"
+asimov-runtime = "25.0.1"
+asimov-sdk = "25.0.1"
+asimov-server = "25.0.1"
+asimov-snapshot = "25.0.1"
+asimov-sys = "25.0.1"
+asimov-token = "25.0.1"
+asimov-universe = "25.0.1"
+asimov-vault = "25.0.1"
 
 alloy = { version = "0.5", default-features = false }
 async-stream = { version = "0.3", default-features = false }
@@ -71,7 +71,7 @@ async-trait = { version = "0.1", default-features = false }
 axum = { version = "0.8", default-features = false, features = ["macros"] }
 axum-embed = { version = "0.1", default-features = false }
 axum-prometheus = { version = "0.8", default-features = false, features = [
-	"prometheus",
+    "prometheus",
 ] }
 axum-test = { version = "17.3", default-features = false }
 bon = { version = "3.6", default-features = false }
