@@ -8,7 +8,7 @@ use std::{
     path::Path,
 };
 
-/// A module directory stored on a file system (e.g. `$HOME/.asimov/modules/`).
+/// A module directory stored on a file system (e.g., `$HOME/.asimov/modules/`).
 #[derive(Debug, Display)]
 #[display("ModuleDirectory({:?})", path)]
 pub struct ModuleDirectory {
