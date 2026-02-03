@@ -7,3 +7,12 @@ extern crate alloc;
 
 #[cfg(feature = "std")]
 extern crate std;
+
+#[cfg(feature = "std")]
+pub mod fs;
+
+mod module_directory;
+pub use module_directory::*;
+
+mod state_directory;
+pub use state_directory::*;
