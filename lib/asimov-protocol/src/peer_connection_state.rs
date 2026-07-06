@@ -2,16 +2,17 @@
 
 #![allow(dead_code)]
 
+use crate::PeerHello;
 use iroh::endpoint::{Connection, RecvStream, SendStream};
 
-use crate::PeerHello;
-
 /// The transport layer (QUIC) has completed its handshake.
+#[derive(Debug)]
 pub struct Connected {
     pub(crate) inner: Connection,
 }
 
 /// The hello request has been sent.
+#[derive(Debug)]
 pub struct Negotiating {
     pub(crate) inner: Connection,
     pub(crate) send: SendStream,
@@ -19,6 +20,7 @@ pub struct Negotiating {
 }
 
 /// The hello response has been received.
+#[derive(Debug)]
 pub struct Ready {
     pub(crate) inner: Connection,
     pub(crate) send: SendStream,
@@ -27,6 +29,7 @@ pub struct Ready {
 }
 
 /// The connection has been closed.
+#[derive(Debug)]
 pub struct Closed {
     pub(crate) inner: Connection,
 }
