@@ -1,0 +1,128 @@
+# {{ project.title }}
+
+{% render 'badge/unlicense' %}
+{% render 'badge/rust-package', name: 'asimov-sdk' %}
+{% render 'badge/ts-package', name: 'asimov.js' %}
+{% render 'badge/dart-package', name: 'asimov' %}
+{% render 'badge/python-package', name: 'asimov.py' %}
+{% render 'badge/ruby-package', name: 'asimov.rb' %}
+
+**{{ project.summary }}**
+
+{% render 'header/toc' %}
+
+## ✨ Features
+
+- Available both as the command-line tool [`asimov`] and a polyglot library.
+- Defines [flow-based] [program patterns] for refining data into knowledge.
+- Implements a [module system] enabling an ecosystem of [modules].
+- Enables dataflow systems through reusable components called blocks.
+- Polyglot software <sup><sub>(soon!)</sub></sup> available for Dart, Python, Ruby, Rust, and TypeScript.
+- Cuts red tape: 100% free and unencumbered public domain software.
+
+## ⬇️ Installation
+
+<details>
+<summary>Installation for Rust from Crates.io</summary>
+
+#### Installation from [Crates.io]
+
+```bash
+cargo add asimov-sdk --rename asimov
+```
+</details>
+
+<details>
+<summary>Installation for JavaScript/TypeScript from NPM</summary>
+
+#### Installation from [NPM]
+
+```bash
+npm install asimov.js
+bun add asimov.js
+pnpm add asimov.js
+yarn add asimov.js
+```
+</details>
+
+<details>
+<summary>Installation for Dart from Pub.dev</summary>
+
+#### Installation from [Pub.dev]
+
+```bash
+dart pub add asimov
+flutter pub add asimov
+```
+</details>
+
+<details>
+<summary>Installation for Python from PyPI</summary>
+
+#### Installation from [PyPI]
+
+```bash
+pip install -U asimov.py
+uv add asimov.py
+poetry add asimov.py
+pdm add asimov.py
+```
+</details>
+
+<details>
+<summary>Installation for Ruby from RubyGems</summary>
+
+#### Installation from [RubyGems]
+
+```bash
+gem install asimov.rb
+bundle add asimov.rb
+```
+</details>
+
+## 👉 Examples
+
+## 📚 Reference
+
+### Glossary
+
+- **Module**: A collection of systems and blocks, packaged as a reusable unit.
+
+- **System**: A collection of blocks that are connected together.
+  Systems are the top-level entities in dataflow programs.
+
+- **Block**: An encapsulated system component that processes messages.
+  Blocks are the autonomous units of computation in a system.
+
+- **Port**: A named connection point on a block that sends or receives
+  messages. Ports are the only interfaces through which blocks communicate
+  with each other.
+
+- **Message**: A unit of data that flows between blocks in a system, from port
+  to port.
+
+## 👨‍💻 Development
+
+```bash
+git clone {{ github.repository.url }}
+```
+
+---
+
+{% render 'footer/share', title: project.title, url: github.repository.link %}
+
+[`asimov`]: https://github.com/asimov-platform/asimov-cli
+
+[Crates.io]: https://crates.io/crates/asimov-sdk
+[NPM]: https://npmjs.com/package/asimov.js
+[Pub.dev]: https://pub.dev/packages/asimov
+[PyPI]: https://pypi.org/project/asimov.py
+[RubyGems]: https://rubygems.org/gems/asimov.rb
+
+[ASIMOV]: https://asimov.sh
+[Cargo]: https://rustup.rs
+[flow-based]: https://github.com/artob/awesome-fbp
+[modules]: https://github.com/asimov-modules
+[module system]: https://asimov-specs.github.io
+[program patterns]: https://asimov-specs.github.io/program-patterns/
+[trustworthy neurosymbolic machine intelligence]: https://asimov.blog/introducing-asimov/
