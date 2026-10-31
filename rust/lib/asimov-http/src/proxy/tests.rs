@@ -55,10 +55,7 @@ fn option_debug_output_omits_even_malformed_proxy_credentials() {
         "http://PrivateUser:PrivatePassword@proxy.invalid:3128",
         "invalid://PrivateUser:PrivatePassword@proxy.invalid:bad",
     ] {
-        let options = ProxyOptions {
-            mode: ProxyMode::Explicit(endpoint.into()),
-            no_proxy: None,
-        };
+        let options = ProxyOptions::new(ProxyMode::Explicit(endpoint.into()));
         let debug = format!("{options:?}");
         assert!(debug.contains("Explicit([REDACTED])"));
         assert!(!debug.contains("PrivateUser"));

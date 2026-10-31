@@ -27,7 +27,7 @@ integrity = [
     "dep:getrandom", "dep:http", "dep:http-body", "dep:sfv", "dep:url",
 ]
 proxy = ["dep:thiserror", "dep:url"]
-system-proxy = ["std", "proxy", "dep:plist", "dep:proxy-watch", "dep:system-configuration", "dep:windows-registry"]
+system-proxy = ["std", "proxy", "dep:percent-encoding", "dep:plist", "dep:proxy-watch", "dep:system-configuration", "dep:windows-registry"]
 reqwest = ["system-proxy", "dep:reqwest", "reqwest/socks", "reqwest/stream", "reqwest/http2", "dep:tokio", "tokio/rt"]
 hyper = ["system-proxy", "dep:http", "dep:hyper-util", "hyper-util/client-proxy"]
 
@@ -42,6 +42,7 @@ getrandom = { workspace = true, optional = true }
 http = { workspace = true, optional = true }
 http-body = { workspace = true, optional = true }
 hyper-util = { workspace = true, optional = true }
+percent-encoding = { workspace = true, features = ["alloc"], optional = true }
 sfv = { workspace = true, optional = true }
 url = { workspace = true, optional = true }
 reqwest = { workspace = true, optional = true }

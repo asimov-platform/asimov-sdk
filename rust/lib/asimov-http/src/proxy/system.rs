@@ -177,6 +177,18 @@ fn resolve_options(
     capture: impl FnOnce() -> Environment,
     native: impl FnOnce(&Environment) -> Result<Route, Error>,
 ) -> Result<Configuration, Error> {
+    let mut configuration = select_options(options, capture, native)?;
+    if let (Some(credentials), Some(proxy)) = (&options.credentials, &mut configuration.proxy) {
+        credentials.apply(proxy);
+    }
+    Ok(configuration)
+}
+
+fn select_options(
+    options: &ProxyOptions,
+    capture: impl FnOnce() -> Environment,
+    native: impl FnOnce(&Environment) -> Result<Route, Error>,
+) -> Result<Configuration, Error> {
     match &options.mode {
         ProxyMode::Direct => Ok(Configuration {
             proxy: None,

@@ -1,6 +1,7 @@
 // This is free and unencumbered software released into the public domain.
 
 use super::*;
+use crate::proxy::ProxyCredentials;
 use alloc::format;
 
 #[test]
@@ -49,6 +50,7 @@ fn modes_read_only_the_settings_they_inherit() {
             &ProxyOptions {
                 mode: ProxyMode::Direct,
                 no_proxy,
+                ..ProxyOptions::default()
             },
             || panic!("direct must not read environment"),
             |_| panic!("direct must not read native settings"),
@@ -57,10 +59,7 @@ fn modes_read_only_the_settings_they_inherit() {
         assert!(configuration.proxy.is_none());
     }
     let configuration = resolve_options(
-        &ProxyOptions {
-            mode: ProxyMode::Explicit("http://explicit.invalid:3128".into()),
-            no_proxy: None,
-        },
+        &ProxyOptions::new(ProxyMode::Explicit("http://explicit.invalid:3128".into())),
         || Environment {
             proxy: "http://environment.invalid:8080".into(),
             all_proxy: "http://fallback.invalid:8080".into(),
@@ -92,10 +91,10 @@ fn modes_read_only_the_settings_they_inherit() {
     );
     assert!(matches!(
         resolve_options(
-            &ProxyOptions {
-                mode: ProxyMode::Explicit("ftp://User:Secret@proxy.invalid".into()),
-                no_proxy: Some("*".into())
-            },
+            &ProxyOptions::new(ProxyMode::Explicit(
+                "ftp://User:Secret@proxy.invalid".into()
+            ))
+            .with_no_proxy("*"),
             || panic!("invalid explicit URL must not read environment"),
             |_| panic!("invalid explicit URL must not read native settings"),
         ),
@@ -119,6 +118,7 @@ fn automatic_bypass_replacement_distinguishes_inherited_empty_and_wildcard() {
             &ProxyOptions {
                 mode: ProxyMode::Automatic,
                 no_proxy: replacement.map(String::from),
+                ..ProxyOptions::default()
             },
             || Environment {
                 no_proxy: inherited.into(),
@@ -158,10 +158,7 @@ fn automatic_bypass_replacement_distinguishes_inherited_empty_and_wildcard() {
 fn origin_binding_excludes_paths_and_credentials_but_checks_scheme_host_and_port() {
     let policy = OriginProxy::resolve(
         &Url::parse("https://User:Secret@service.invalid:443/api/").unwrap(),
-        &ProxyOptions {
-            mode: ProxyMode::Direct,
-            no_proxy: None,
-        },
+        &ProxyOptions::new(ProxyMode::Direct),
     )
     .unwrap();
     assert_eq!(
@@ -201,6 +198,7 @@ fn backend_neutral_settings_keep_bypass_rules_and_redact_proxy_userinfo() {
                 "http://PrivateUser:PrivatePassword@proxy.invalid:3128".into(),
             ),
             no_proxy: Some("service.invalid".into()),
+            ..ProxyOptions::default()
         },
     )
     .unwrap();
@@ -349,4 +347,42 @@ async fn environment_fallback_and_bypass_control_the_actual_connection() {
             200
         );
     }
+}
+
+#[test]
+fn credentials_replace_selected_userinfo_and_round_trip_exactly() {
+    use percent_encoding::percent_decode_str;
+    let (username, password) = ("User@Realm:x", "p:a%ss+ü%41/?#");
+    let credentials = ProxyCredentials::new(username, password);
+    let explicit = ProxyOptions::new(ProxyMode::Explicit(
+        "http://old:secret@explicit.invalid:3128".into(),
+    ))
+    .with_credentials(credentials.clone());
+    let automatic = ProxyOptions::default().with_credentials(credentials.clone());
+    for options in [explicit, automatic] {
+        let configuration = resolve_options(
+            &options,
+            || Environment {
+                proxy: "socks5h://environment.invalid".into(),
+                ..Environment::default()
+            },
+            |_| panic!("an environment proxy suppresses native settings"),
+        )
+        .unwrap();
+        let proxy = configuration.proxy.unwrap();
+        let decode = |value: &str| {
+            percent_decode_str(value)
+                .decode_utf8()
+                .unwrap()
+                .into_owned()
+        };
+        assert_eq!(decode(proxy.username()), username);
+        assert_eq!(decode(proxy.password().unwrap()), password);
+        assert!(!proxy.as_str().contains("old:secret"));
+    }
+    let direct = ProxyOptions::new(ProxyMode::Direct).with_credentials(credentials.clone());
+    let configuration = resolve_options(&direct, || panic!(), |_| panic!()).unwrap();
+    assert!(configuration.proxy.is_none());
+    let debug = format!("{direct:?}");
+    assert!(!debug.contains("User") && !debug.contains("p:a"), "{debug}");
 }

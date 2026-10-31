@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::proxy::{
-    ProxyMode, ProxyOptions,
+    ProxyCredentials, ProxyMode, ProxyOptions,
     test_support::{client_builder, tls_config},
 };
 use alloc::{format, string::String, sync::Arc, vec, vec::Vec};
@@ -185,7 +185,11 @@ async fn serve(io: Stream, forwarded: bool, proxy_auth: bool) {
 #[tokio::test]
 async fn authenticated_http_https_and_socks_proxies_carry_requests() {
     use base64::Engine as _;
-    for scheme in ["http", "https", "socks4", "socks4a", "socks5", "socks5h"] {
+    // Credentials come from encoded URL userinfo, or unencoded from options.
+    let cases = ["http", "https", "socks4", "socks4a", "socks5", "socks5h"]
+        .into_iter()
+        .flat_map(|scheme| [(scheme, false), (scheme, true)]);
+    for (scheme, via_options) in cases {
         for secure in [false, true] {
             let (tls, proxy_tls, origin_tls) = tls();
             let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -233,29 +237,33 @@ async fn authenticated_http_https_and_socks_proxies_carry_requests() {
                 "{}://{destination}/api/",
                 if secure { "https" } else { "http" }
             );
+            let userinfo = if via_options {
+                ""
+            } else {
+                "User%40Realm:p%3Aa%25ss+@"
+            };
             let proxy = Url::parse(&format!(
-                "{scheme}://User%40Realm:p%3Aa%25ss+@proxy.invalid:{}",
+                "{scheme}://{userinfo}proxy.invalid:{}",
                 address.port()
             ))
             .unwrap();
+            let mut options =
+                ProxyOptions::new(ProxyMode::Explicit(proxy.as_str().into())).with_no_proxy("");
+            if via_options {
+                options = options.with_credentials(ProxyCredentials::new("User@Realm", "p:a%ss+"));
+            }
             let url = Url::parse(&url).unwrap();
-            let client = OriginProxy::resolve(
-                &url,
-                &ProxyOptions {
-                    mode: ProxyMode::Explicit(proxy.as_str().into()),
-                    no_proxy: Some(String::new()),
-                },
-            )
-            .unwrap()
-            .configure_reqwest(
-                client_builder()
-                    .unwrap()
-                    .tls_backend_preconfigured(tls)
-                    .resolve("proxy.invalid", address),
-            )
-            .unwrap()
-            .build()
-            .unwrap();
+            let client = OriginProxy::resolve(&url, &options)
+                .unwrap()
+                .configure_reqwest(
+                    client_builder()
+                        .unwrap()
+                        .tls_backend_preconfigured(tls)
+                        .resolve("proxy.invalid", address),
+                )
+                .unwrap()
+                .build()
+                .unwrap();
             timeout(DEADLINE, async {
                 client
                     .get(url.join("/.well-known/jwks.json").unwrap())
@@ -282,7 +290,7 @@ async fn authenticated_http_https_and_socks_proxies_carry_requests() {
                 assert_eq!(body, b"{}\n".as_slice());
             })
             .await
-            .unwrap_or_else(|_| panic!("{scheme}, secure={secure} timed out"));
+            .unwrap_or_else(|_| panic!("{scheme}, secure={secure}, {via_options} timed out"));
             drop(client);
             timeout(DEADLINE, task).await.unwrap().unwrap();
         }
@@ -319,10 +327,7 @@ async fn proxy_and_tunneled_origin_tls_validate_their_own_hostnames() {
         .unwrap();
         let policy = OriginProxy::resolve(
             &Url::parse("https://service.invalid/").unwrap(),
-            &ProxyOptions {
-                mode: ProxyMode::Explicit(proxy.as_str().into()),
-                no_proxy: Some(String::new()),
-            },
+            &ProxyOptions::new(ProxyMode::Explicit(proxy.as_str().into())).with_no_proxy(""),
         )
         .unwrap();
         let client = policy
@@ -348,14 +353,7 @@ async fn proxy_and_tunneled_origin_tls_validate_their_own_hostnames() {
 async fn origin_scoped_configuration_disables_redirects() {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let url = Url::parse(&format!("http://{}/", listener.local_addr().unwrap())).unwrap();
-    let policy = OriginProxy::resolve(
-        &url,
-        &ProxyOptions {
-            mode: ProxyMode::Direct,
-            no_proxy: None,
-        },
-    )
-    .unwrap();
+    let policy = OriginProxy::resolve(&url, &ProxyOptions::new(ProxyMode::Direct)).unwrap();
     let client = policy
         .configure_reqwest(
             reqwest::Client::builder().redirect(reqwest::redirect::Policy::limited(10)),
@@ -386,10 +384,7 @@ async fn client_builder_limits_stalled_reads() {
     for respond in [false, true] {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let url = Url::parse(&format!("http://{}/", listener.local_addr().unwrap())).unwrap();
-        let options = ProxyOptions {
-            mode: ProxyMode::Direct,
-            no_proxy: None,
-        };
+        let options = ProxyOptions::new(ProxyMode::Direct);
         let policy = OriginProxy::resolve(&url, &options).unwrap();
         let client = policy
             .client_builder_with(&ClientOptions {
@@ -444,10 +439,7 @@ async fn client_builder_uses_the_given_resolver() {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
     let url = Url::parse(&format!("http://service.invalid:{}/", address.port())).unwrap();
-    let options = ProxyOptions {
-        mode: ProxyMode::Direct,
-        no_proxy: None,
-    };
+    let options = ProxyOptions::new(ProxyMode::Direct);
     let client = OriginProxy::resolve(&url, &options)
         .unwrap()
         .client_builder_with(&ClientOptions {
@@ -471,10 +463,7 @@ async fn socks4_prefers_ipv4_from_the_given_resolver() {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let proxy = format!("socks4://{}", listener.local_addr().unwrap());
     let url = Url::parse("http://service.invalid/").unwrap();
-    let options = ProxyOptions {
-        mode: ProxyMode::Explicit(proxy),
-        no_proxy: Some(String::new()),
-    };
+    let options = ProxyOptions::new(ProxyMode::Explicit(proxy)).with_no_proxy("");
     // IPv6 first: the SOCKS4 wrapper must still send the IPv4 address.
     let resolver = Fixed(vec![
         "[::1]:0".parse().unwrap(),

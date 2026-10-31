@@ -46,7 +46,8 @@ pub enum ProxyMode {
     /// `socks5h://` URLs, or a bare `host[:port]` for HTTP. Ports default to 80,
     /// 443, or 1080 respectively. IPv6 addresses require brackets. URL userinfo
     /// supports existing HTTP Basic/SOCKS5 authentication; percent-encode
-    /// reserved characters. Debug output omits the URL, including credentials.
+    /// reserved characters, or use [`ProxyOptions::credentials`] instead.
+    /// Debug output omits the URL, including credentials.
     ///
     /// Invalid endpoints return [`Error::InvalidProxyUrl`] at construction,
     /// even when a bypass rule matches. Paths other than `/`, queries, fragments,
@@ -90,6 +91,60 @@ pub struct ProxyOptions {
     /// Direct mode ignores this field. Automatic mode retains CGI protection
     /// regardless of the override. Configuration never changes the environment.
     pub no_proxy: Option<String>,
+    /// Credentials for whichever proxy is selected, like curl's `--proxy-user`.
+    ///
+    /// These replace any userinfo in the selected explicit, environment, or
+    /// native endpoint URL, and need no percent-encoding. They authenticate
+    /// HTTP(S) proxies with Basic authentication and SOCKS5 proxies with a
+    /// username and password. Direct mode and bypassed origins ignore them.
+    pub credentials: Option<ProxyCredentials>,
+}
+
+/// A proxy username and password, never shown in debug output.
+///
+/// Basic authentication cannot represent a username containing `:`; such a
+/// username is sent as is, and the proxy may split it at the first colon.
+#[derive(Clone, Eq, PartialEq)]
+pub struct ProxyCredentials {
+    /// The username, unencoded.
+    pub username: String,
+    /// The password, unencoded.
+    pub password: String,
+}
+
+impl ProxyCredentials {
+    /// Creates credentials from an unencoded username and password.
+    pub fn new(username: impl Into<String>, password: impl Into<String>) -> Self {
+        Self {
+            username: username.into(),
+            password: password.into(),
+        }
+    }
+
+    /// Writes these credentials into `url` as percent-encoded userinfo.
+    ///
+    /// Everything except unreserved characters is encoded, including `%`, so
+    /// that adapters decode the original values exactly.
+    #[cfg(feature = "system-proxy")]
+    fn apply(&self, url: &mut Url) {
+        use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, utf8_percent_encode};
+        const USERINFO: &AsciiSet = &NON_ALPHANUMERIC
+            .remove(b'-')
+            .remove(b'.')
+            .remove(b'_')
+            .remove(b'~');
+        let username = utf8_percent_encode(&self.username, USERINFO).collect::<String>();
+        let password = utf8_percent_encode(&self.password, USERINFO).collect::<String>();
+        // Proxy endpoints always have a host, so userinfo can always be set.
+        let _ = url.set_username(&username);
+        let _ = url.set_password(Some(&password));
+    }
+}
+
+impl fmt::Debug for ProxyCredentials {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("ProxyCredentials([REDACTED])")
+    }
 }
 
 impl ProxyOptions {
@@ -105,6 +160,13 @@ impl ProxyOptions {
     #[must_use]
     pub fn with_no_proxy(mut self, no_proxy: impl Into<String>) -> Self {
         self.no_proxy = Some(no_proxy.into());
+        self
+    }
+
+    /// Authenticates to the selected proxy; see [`Self::credentials`].
+    #[must_use]
+    pub fn with_credentials(mut self, credentials: ProxyCredentials) -> Self {
+        self.credentials = Some(credentials);
         self
     }
 }

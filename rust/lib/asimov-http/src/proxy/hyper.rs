@@ -63,10 +63,7 @@ mod tests {
                 let target = Url::parse(target).unwrap();
                 let policy = OriginProxy::resolve(
                     &target,
-                    &ProxyOptions {
-                        mode: ProxyMode::Explicit(endpoint.into()),
-                        no_proxy: Some(bypass.into()),
-                    },
+                    &ProxyOptions::new(ProxyMode::Explicit(endpoint.into())).with_no_proxy(bypass),
                 )
                 .unwrap();
                 assert_eq!(

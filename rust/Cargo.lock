@@ -1260,6 +1260,7 @@ dependencies = [
  "hyper",
  "hyper-util",
  "iroh-base",
+ "percent-encoding",
  "plist",
  "proxy-watch",
  "rcgen",
