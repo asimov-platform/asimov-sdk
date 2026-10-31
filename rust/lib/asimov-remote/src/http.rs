@@ -321,7 +321,7 @@ use serde::Serialize;
 pub use asimov_http::{DigestOptions, DigestPreference, SecretKey, Verifier};
 pub use asimov_id::PublicKey;
 
-pub use asimov_http::proxy::{ProxyMode, ProxyOptions};
+pub use asimov_http::proxy::{ProxyCredentials, ProxyMode, ProxyOptions};
 mod check;
 mod rate_limit;
 mod remote_identity;

@@ -24,7 +24,9 @@ mod error;
 pub use error::Error;
 
 mod proxy_config;
-pub use asimov_http::proxy::{ProxyMode, ProxyOptions as UpstreamProxyOptions};
+pub use asimov_http::proxy::{
+    ProxyCredentials as UpstreamProxyCredentials, ProxyMode, ProxyOptions as UpstreamProxyOptions,
+};
 pub use proxy_config::ProxyConfig;
 
 #[cfg(feature = "std")]

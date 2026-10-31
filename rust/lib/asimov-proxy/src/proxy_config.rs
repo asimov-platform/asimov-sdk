@@ -235,6 +235,34 @@ mod tests {
 
     #[cfg(feature = "std")]
     #[test]
+    fn option_credentials_reach_connect_and_socks5_routes() {
+        use crate::{ProxyMode, UpstreamProxyCredentials, UpstreamProxyOptions};
+        let target = url::Url::parse("https://service.invalid/").unwrap();
+        for scheme in ["http", "socks5h"] {
+            let options = UpstreamProxyOptions::new(ProxyMode::Explicit(format!(
+                "{scheme}://old:secret@proxy.invalid"
+            )))
+            .with_no_proxy("")
+            .with_credentials(UpstreamProxyCredentials::new("user@domain", "p:a%ss+ü"));
+            match ProxyConfig::from_options(&target, &options).unwrap() {
+                ProxyConfig::HttpConnect { basic_auth, .. } => {
+                    let decoded = base64::engine::general_purpose::STANDARD
+                        .decode(basic_auth.unwrap())
+                        .unwrap();
+                    assert_eq!(decoded, "user@domain:p:a%ss+ü".as_bytes());
+                },
+                ProxyConfig::Socks5 { auth, .. } => {
+                    assert_eq!(auth, Some(("user@domain".into(), "p:a%ss+ü".into())));
+                },
+                ProxyConfig::Automatic | ProxyConfig::Direct => {
+                    panic!("expected proxy credentials")
+                },
+            }
+        }
+    }
+
+    #[cfg(feature = "std")]
+    #[test]
     fn ipv6_proxy_hosts_resolve_without_url_brackets() {
         use alloc::vec::Vec;
         use std::net::ToSocketAddrs;

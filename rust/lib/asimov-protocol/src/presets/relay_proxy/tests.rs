@@ -2,7 +2,7 @@
 
 use super::*;
 use alloc::{format, string::String, vec::Vec};
-use asimov_http::proxy::ProxyMode;
+use asimov_http::proxy::{ProxyCredentials, ProxyMode};
 use core::time::Duration;
 use iroh::{Endpoint, RelayMap, RelayMode, RelayUrl, endpoint::presets::Minimal};
 use tokio::{
@@ -57,11 +57,39 @@ fn parse_endpoint(endpoint: &str) -> Url {
 
 #[tokio::test]
 async fn iroh_dials_relays_through_the_selected_proxy_with_credentials() {
+    for via_options in [false, true] {
+        let request = relay_connect_request(via_options).await;
+        assert!(
+            request[0].starts_with("CONNECT relay.example:443 "),
+            "{request:?}"
+        );
+        // RFC 7617 Basic credentials for `user:p@ss`, decoded exactly.
+        let authorization = request.iter().find_map(|line| {
+            let (name, value) = line.split_once(':')?;
+            name.eq_ignore_ascii_case("proxy-authorization")
+                .then(|| value.trim())
+        });
+        assert_eq!(
+            authorization,
+            Some("Basic dXNlcjpwQHNz"),
+            "via_options={via_options}"
+        );
+    }
+}
+
+/// Returns the request head Iroh sends to a local proxy for a relay, with
+/// credentials percent-encoded in the proxy URL or unencoded in options.
+async fn relay_connect_request(via_options: bool) -> Vec<String> {
     let proxy = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let relay: Url = "https://relay.example/".parse().unwrap();
-    // Reserved characters in credentials are percent-encoded in the URL.
-    let endpoint = format!("http://user:p%40ss@{}", proxy.local_addr().unwrap());
-    let selected = select([relay.clone()], &explicit(&endpoint, "")).unwrap();
+    let address = proxy.local_addr().unwrap();
+    let options = if via_options {
+        explicit(&format!("http://{address}"), "")
+            .with_credentials(ProxyCredentials::new("user", "p@ss"))
+    } else {
+        explicit(&format!("http://user:p%40ss@{address}"), "")
+    };
+    let selected = select([relay.clone()], &options).unwrap();
     let endpoint = Endpoint::builder(Minimal)
         .relay_mode(RelayMode::Custom(RelayMap::from(RelayUrl::from(relay))))
         .proxy_url(selected)
@@ -85,15 +113,5 @@ async fn iroh_dials_relays_through_the_selected_proxy_with_credentials() {
     .await
     .expect("Iroh should dial the relay through the proxy");
     endpoint.close().await;
-    assert!(
-        request[0].starts_with("CONNECT relay.example:443 "),
-        "{request:?}"
-    );
-    // RFC 7617 Basic credentials for `user:p@ss`, decoded from the URL.
-    let authorization = request.iter().find_map(|line| {
-        let (name, value) = line.split_once(':')?;
-        name.eq_ignore_ascii_case("proxy-authorization")
-            .then(|| value.trim())
-    });
-    assert_eq!(authorization, Some("Basic dXNlcjpwQHNz"));
+    request
 }

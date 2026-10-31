@@ -459,14 +459,6 @@ Unless marked reproduced, implementation findings are based on source review.
   Git-blob SHA-1 and LFS SHA-256 verification, including complete `.part` files
   and reused blobs; cover same-length corruption with local fixtures.
 
-- [ ] **Accept proxy credentials separately from endpoint URLs.**
-  Follow curl's `--proxy-user`: explicit username/password fields for HTTP Basic
-  and SOCKS5, with redacted diagnostics and lossless credential encoding.
-  Reqwest 0.13.5 `Proxy::basic_auth` writes credentials through URL setters;
-  test literal percent escapes as well as `@`, `:`, and non-ASCII characters.
-  Keep proxy authentication separate from the service bearer token. Iroh's
-  relay proxy accepts credentials only as URL userinfo; re-encode them there.
-
 - [ ] **Expose proxy headers and explicit HTTP proxy authorization.**
   Curl's `--proxy-header` maps to reqwest's `Proxy::headers` and
   `Proxy::custom_http_auth`, useful for token-authenticated gateways. Define
