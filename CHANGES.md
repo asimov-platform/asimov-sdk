@@ -24,6 +24,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - asimov-proxy: `ProxyOptions::idle_timeout` aborts stalled response streams,
   which no longer delay graceful shutdown indefinitely
 ### Changed
+- asimov-http: `proxy::ProxyOptions` is `#[non_exhaustive]`; construct it with
+  `ProxyOptions::new(mode)` and `with_no_proxy`, or from the default
 - asimov-proxy: `openai::ProxyOptions` is `#[non_exhaustive]`; construct it
   from `ProxyOptions::default()` and assign fields
 ### Fixed

@@ -140,10 +140,8 @@ async fn shared_routing_preserves_credentials_streaming_and_redirects() {
             "explicit" => ProxyConfig::parse(&endpoint).unwrap(),
             "options-bypass" | "options-force" => ProxyConfig::from_options(
                 &target,
-                &UpstreamProxyOptions {
-                    mode: ProxyMode::Explicit(endpoint),
-                    no_proxy: Some(if case == "options-bypass" { "*" } else { "" }.into()),
-                },
+                &UpstreamProxyOptions::new(ProxyMode::Explicit(endpoint))
+                    .with_no_proxy(if case == "options-bypass" { "*" } else { "" }),
             )
             .unwrap(),
             _ => ProxyOptions::default().upstream_proxy,
@@ -391,10 +389,10 @@ async fn configuration_errors_and_origin_scope_are_enforced() {
     let target = url::Url::parse(UPSTREAM_BASE_URL).unwrap();
     let error = ProxyConfig::from_options(
         &target,
-        &UpstreamProxyOptions {
-            mode: ProxyMode::Explicit("http://user:secret@proxy.invalid/path".into()),
-            no_proxy: Some("*".into()),
-        },
+        &UpstreamProxyOptions::new(ProxyMode::Explicit(
+            "http://user:secret@proxy.invalid/path".into(),
+        ))
+        .with_no_proxy("*"),
     )
     .unwrap_err();
     assert!(matches!(error, Error::Proxy(_)));
@@ -402,10 +400,8 @@ async fn configuration_errors_and_origin_scope_are_enforced() {
     assert!(matches!(
         ProxyConfig::from_options(
             &target,
-            &UpstreamProxyOptions {
-                mode: ProxyMode::Explicit("socks4://proxy.invalid".into()),
-                no_proxy: Some(String::new()),
-            }
+            &UpstreamProxyOptions::new(ProxyMode::Explicit("socks4://proxy.invalid".into()))
+                .with_no_proxy("")
         ),
         Err(Error::UnsupportedProxyScheme(_))
     ));

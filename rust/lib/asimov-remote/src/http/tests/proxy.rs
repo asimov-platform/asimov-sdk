@@ -18,10 +18,10 @@ const DEADLINE: Duration = Duration::from_secs(10);
 
 #[test]
 fn shared_proxy_types_and_errors_preserve_the_remote_api() {
-    let proxy: asimov_http::proxy::ProxyOptions = ProxyOptions {
-        mode: ProxyMode::Explicit("ftp://PrivateUser:PrivatePassword@proxy.invalid".into()),
-        no_proxy: Some("*".into()),
-    };
+    let proxy: asimov_http::proxy::ProxyOptions = ProxyOptions::new(ProxyMode::Explicit(
+        "ftp://PrivateUser:PrivatePassword@proxy.invalid".into(),
+    ))
+    .with_no_proxy("*");
     let options = TransportOptions {
         proxy,
         ..TransportOptions::default()
@@ -175,13 +175,14 @@ fn public_configuration_routes_clones_and_discovery() {
                         Some("service-token"),
                         TransportOptions {
                             timeouts,
-                            proxy: ProxyOptions {
-                                mode: match mode {
+                            proxy: {
+                                let mut proxy = ProxyOptions::new(match mode {
                                     "automatic" => ProxyMode::Automatic,
                                     "direct" => ProxyMode::Direct,
                                     _ => ProxyMode::Explicit(endpoint),
-                                },
-                                no_proxy: bypass.map(String::from),
+                                });
+                                proxy.no_proxy = bypass.map(String::from);
+                                proxy
                             },
                         },
                     ),
@@ -201,10 +202,7 @@ fn public_configuration_routes_clones_and_discovery() {
                         &url,
                         Some("service-token"),
                         TransportOptions {
-                            proxy: ProxyOptions {
-                                mode: ProxyMode::Direct,
-                                ..ProxyOptions::default()
-                            },
+                            proxy: ProxyOptions::new(ProxyMode::Direct),
                             ..TransportOptions::default()
                         },
                     )

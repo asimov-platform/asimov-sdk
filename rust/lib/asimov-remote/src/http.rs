@@ -615,11 +615,9 @@ impl Executor {
     ///     Executor, ProxyMode, ProxyOptions, TransportOptions,
     /// };
     /// let options = TransportOptions {
-    ///     proxy: ProxyOptions {
-    ///         mode: ProxyMode::Explicit("socks5h://127.0.0.1:1080".into()),
+    ///     proxy: ProxyOptions::new(ProxyMode::Explicit("socks5h://127.0.0.1:1080".into()))
     ///         // Override inherited bypass rules, including NO_PROXY.
-    ///         no_proxy: Some("localhost,127.0.0.0/8,::1".into()),
-    ///     },
+    ///         .with_no_proxy("localhost,127.0.0.0/8,::1"),
     ///     ..TransportOptions::default()
     /// };
     /// let executor = Executor::new_with_options(

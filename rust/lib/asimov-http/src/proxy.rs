@@ -67,7 +67,11 @@ impl fmt::Debug for ProxyMode {
 }
 
 /// Client-local proxy selection and bypass policy.
+///
+/// New options may be added in minor releases, so construct it with
+/// [`Self::new`] or [`Default::default`] and then adjust fields.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
+#[non_exhaustive]
 pub struct ProxyOptions {
     /// Endpoint selection. Defaults to [`ProxyMode::Automatic`].
     pub mode: ProxyMode,
@@ -86,6 +90,23 @@ pub struct ProxyOptions {
     /// Direct mode ignores this field. Automatic mode retains CGI protection
     /// regardless of the override. Configuration never changes the environment.
     pub no_proxy: Option<String>,
+}
+
+impl ProxyOptions {
+    /// Selects endpoints by `mode`, inheriting the environment's bypass rules.
+    pub fn new(mode: ProxyMode) -> Self {
+        Self {
+            mode,
+            ..Self::default()
+        }
+    }
+
+    /// Replaces inherited bypass rules with `no_proxy`; see [`Self::no_proxy`].
+    #[must_use]
+    pub fn with_no_proxy(mut self, no_proxy: impl Into<String>) -> Self {
+        self.no_proxy = Some(no_proxy.into());
+        self
+    }
 }
 
 #[cfg(feature = "system-proxy")]

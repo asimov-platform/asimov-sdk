@@ -49,10 +49,7 @@ pub use asimov_id as id;
 /// ```
 /// # #[cfg(feature = "http-proxy")] {
 /// use asimov_sdk::http::proxy::{ProxyMode, ProxyOptions};
-/// let options = ProxyOptions {
-///     mode: ProxyMode::Direct,
-///     ..ProxyOptions::default()
-/// };
+/// let options = ProxyOptions::new(ProxyMode::Direct).with_no_proxy("localhost");
 /// assert_eq!(options.mode, ProxyMode::Direct);
 /// # }
 /// ```

@@ -46,10 +46,7 @@ impl ProxyConnector {
     ) -> Result<Self, Error> {
         let scope = asimov_http::proxy::OriginProxy::resolve(
             target,
-            &UpstreamProxyOptions {
-                mode: ProxyMode::Direct,
-                no_proxy: None,
-            },
+            &UpstreamProxyOptions::new(ProxyMode::Direct),
         )?;
         let config = config.for_target(target)?;
         Ok(Self {

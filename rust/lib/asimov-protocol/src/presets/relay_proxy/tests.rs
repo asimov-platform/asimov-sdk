@@ -18,10 +18,7 @@ fn relays() -> Vec<Url> {
 }
 
 fn explicit(endpoint: &str, no_proxy: &str) -> ProxyOptions {
-    ProxyOptions {
-        mode: ProxyMode::Explicit(endpoint.into()),
-        no_proxy: Some(no_proxy.into()),
-    }
+    ProxyOptions::new(ProxyMode::Explicit(endpoint.into())).with_no_proxy(no_proxy)
 }
 
 #[test]
@@ -45,13 +42,7 @@ fn connects_directly_when_no_proxy_applies_to_every_relay() {
         ),
         (explicit("socks5h://proxy.example", ""), "SOCKS"),
         (explicit("ftp://proxy.example", ""), "invalid endpoint"),
-        (
-            ProxyOptions {
-                mode: ProxyMode::Direct,
-                no_proxy: None,
-            },
-            "direct mode",
-        ),
+        (ProxyOptions::new(ProxyMode::Direct), "direct mode"),
     ];
     for (options, case) in cases {
         assert_eq!(select(relays(), &options), None, "{case}");
