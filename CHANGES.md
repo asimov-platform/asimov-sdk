@@ -23,6 +23,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   receive HTTP 408 on expiry
 - asimov-proxy: `ProxyOptions::idle_timeout` aborts stalled response streams,
   which no longer delay graceful shutdown indefinitely
+### Changed
+- asimov-proxy: `openai::ProxyOptions` is `#[non_exhaustive]`; construct it
+  from `ProxyOptions::default()` and assign fields
 ### Fixed
 - asimov-cloud: Bound account balance requests with connect and read limits
 - asimov-protocol: Pkarr requests through SOCKS4 proxies keep the endpoint's

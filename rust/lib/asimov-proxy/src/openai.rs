@@ -55,7 +55,16 @@ fn upstream_client(
 }
 
 /// Transport, resource limits, and optional logging for a [`Proxy`].
+///
+/// New options may be added in minor releases, so start from the default:
+///
+/// ```
+/// use asimov_proxy::openai::ProxyOptions;
+/// let mut options = ProxyOptions::default();
+/// options.max_concurrent_requests = 8;
+/// ```
 #[derive(Clone)]
+#[non_exhaustive]
 pub struct ProxyOptions {
     /// How to connect upstream; defaults to shared environment/native discovery.
     pub upstream_proxy: ProxyConfig,
