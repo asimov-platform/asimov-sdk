@@ -31,6 +31,11 @@ fn tls() -> (
     let mut root_params = rcgen::CertificateParams::default();
     root_params.is_ca = rcgen::IsCa::Ca(rcgen::BasicConstraints::Unconstrained);
     root_params.key_usages = vec![rcgen::KeyUsagePurpose::KeyCertSign];
+    // Windows takes a certificate whose issuer and subject names match for
+    // self-signed, so the root needs a name other than the leaves' default.
+    root_params
+        .distinguished_name
+        .push(rcgen::DnType::CommonName, "ASIMOV test CA");
     let root_key = rcgen::KeyPair::generate().unwrap();
     let root = root_params.self_signed(&root_key).unwrap();
     let issuer = rcgen::Issuer::new(root_params, root_key);
