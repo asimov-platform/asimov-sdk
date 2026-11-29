@@ -178,8 +178,12 @@ async fn proxy_redirects_preserve_records_and_reselect_each_origin() {
             "HTTP_PROXY",
             format!("http://user:pass@{}", proxy.local_addr().unwrap()),
         )
-        .env("http_proxy", "http://127.0.0.1:1")
         .env("NO_PROXY", "127.0.0.0/8");
+    // Windows variable names ignore case: there, the lowercase decoy would
+    // replace the proxy above instead of yielding to it.
+    if !cfg!(windows) {
+        command.env("http_proxy", "http://127.0.0.1:1");
+    }
     let task = tokio::task::spawn_blocking(move || command.output().unwrap());
     for method in ["PUT", "GET"] {
         let first = receive(
