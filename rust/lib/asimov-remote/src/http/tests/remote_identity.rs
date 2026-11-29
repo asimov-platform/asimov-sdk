@@ -76,9 +76,12 @@ where
 {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
+    // Resolve `localhost` to the listener only: Windows tries `::1` first, and
+    // falling back to IPv4 takes longer than the shortest timeouts under test.
     let mut client = Client::builder()
         .no_proxy()
-        .redirect(reqwest::redirect::Policy::none());
+        .redirect(reqwest::redirect::Policy::none())
+        .resolve("localhost", address);
     let acceptor = if tls {
         let mut root_params = rcgen::CertificateParams::default();
         root_params.is_ca = rcgen::IsCa::Ca(rcgen::BasicConstraints::Unconstrained);
