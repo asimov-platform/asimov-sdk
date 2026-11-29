@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+### Added
+- asimov-keyring: `Keyring::set_secret`, `get_secret`, and `delete_secret`
+  keep named text secrets, such as passwords, beside a user's keys
+
 ## 25.9.1 - 2026-11-16
 ### Added
 - asimov-http: `OriginProxy::client_builder` for origin-scoped reqwest

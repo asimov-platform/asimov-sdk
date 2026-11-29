@@ -102,6 +102,13 @@ impl Store {
         self.backend.build(crate::KEYRING_SERVICE, user, None)
     }
 
+    // A named secret has a service of its own, so it shares the user's account
+    // with the secret key yet can never be taken for it. Names contain no `/`.
+    pub(crate) fn secret_entry(&self, user: &str, name: &str) -> keyring_core::Result<Entry> {
+        let service = alloc::format!("{}/{name}", crate::KEYRING_SERVICE);
+        self.backend.build(&service, user, None)
+    }
+
     pub(crate) fn secret_key(&self, stored: &[u8]) -> Result<SecretKey, KeyringError> {
         let parse = |bytes: &[u8]| {
             bytes

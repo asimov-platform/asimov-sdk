@@ -36,6 +36,19 @@ fn file_backend_child() {
         return;
     };
     let user = whoami::username().unwrap_or_else(|_| "default".into());
+    if mode == "secret" {
+        use secrecy::ExposeSecret;
+        // The first process stores the secret; the next finds and deletes it.
+        let mut keyring = Keyring::open().unwrap();
+        match keyring.get_secret(&user, "token").unwrap() {
+            None => keyring.set_secret(&user, "token", "hunter2").unwrap(),
+            Some(secret) => {
+                assert_eq!(secret.expose_secret(), "hunter2");
+                assert!(keyring.delete_secret(&user, "token").unwrap());
+            },
+        }
+        return;
+    }
     if mode == "public" {
         let mut keyring = Keyring::open().unwrap();
         let public = keyring.get_public_key(&user).unwrap().unwrap();
@@ -84,6 +97,29 @@ fn cached_public_keys_do_not_initialize_the_secret_backend() {
         String::from_utf8_lossy(&output.stderr)
     );
     assert!(!home.path().join(".asimov/.keyring").exists());
+}
+
+#[test]
+fn named_secrets_persist_across_processes_without_an_identity() {
+    let home = tempfile::tempdir().unwrap();
+    let user = whoami::username().unwrap_or_else(|_| "default".into());
+    let secrets = home.path().join(".asimov/.keyring").join(&user);
+    let token = secrets.join("secrets/token");
+    for stored in [true, false] {
+        let output = child(home.path(), &home.path().join("unused"), Some("file"))
+            .env("ASIMOV_KEYRING_TEST_MODE", "secret")
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "{}\n{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert_eq!(token.exists(), stored);
+    }
+    assert!(!secrets.join("secret").exists());
+    assert!(!home.path().join(".asimov/keyring").join(user).exists());
 }
 
 #[test]

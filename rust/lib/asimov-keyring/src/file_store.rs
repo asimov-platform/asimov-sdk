@@ -1,12 +1,6 @@
 // This is free and unencumbered software released into the public domain.
 
-use alloc::{
-    boxed::Box,
-    format,
-    string::{String, ToString},
-    sync::Arc,
-    vec::Vec,
-};
+use alloc::{boxed::Box, format, string::String, sync::Arc, vec::Vec};
 use asimov_core::crates::cap_std::fs::{
     Dir, DirBuilder, DirBuilderExt, File, Metadata, MetadataExt, OpenOptions, OpenOptionsExt,
     Permissions, PermissionsExt,
@@ -24,7 +18,10 @@ use std::{
 
 pub(crate) const DIRECTORY: &str = ".keyring";
 
-/// Private to this crate: only ASIMOV identity entries use this file layout.
+// A user's named secrets, one file each, beside the user's secret key.
+const SECRETS: &str = "secrets";
+
+/// Private to this crate: only ASIMOV entries use this file layout.
 pub(crate) struct FileStore {
     directory: Arc<Dir>,
 }
@@ -84,14 +81,22 @@ impl CredentialStoreApi for FileStore {
         user: &str,
         modifiers: Option<&HashMap<&str, &str>>,
     ) -> Result<Entry> {
-        if service != crate::KEYRING_SERVICE || modifiers.is_some_and(|m| !m.is_empty()) {
-            return Err(Error::NotSupportedByStore(
-                "only ASIMOV identity entries are supported".into(),
-            ));
+        if modifiers.is_some_and(|m| !m.is_empty()) {
+            return Err(unsupported());
         }
-        let directory = Arc::new(self.user_directory(user).map_err(storage_error)?);
+        let name = secret_name(service)?;
+        let directory = self.user_directory(user).map_err(storage_error)?;
+        let (directory, file) = match name {
+            None => (directory, "secret"),
+            Some(name) => (
+                private_directory(&directory, SECRETS).map_err(storage_error)?,
+                name,
+            ),
+        };
         Ok(Entry::new_with_credential(Arc::new(FileCredential {
-            directory,
+            directory: Arc::new(directory),
+            file: file.into(),
+            service: service.into(),
             user: user.into(),
         })))
     }
@@ -104,13 +109,16 @@ impl CredentialStoreApi for FileStore {
 #[derive(Clone)]
 struct FileCredential {
     directory: Arc<Dir>,
+    // The secret's file in the directory.
+    file: String,
+    service: String,
     user: String,
 }
 
 impl FileCredential {
     fn open(&self) -> Result<File> {
-        reject_symlink(&self.directory, "secret").map_err(storage_error)?;
-        let file = self.directory.open("secret").map_err(|error| {
+        reject_symlink(&self.directory, &self.file).map_err(storage_error)?;
+        let file = self.directory.open(&self.file).map_err(|error| {
             if error.kind() == io::ErrorKind::NotFound {
                 Error::NoEntry
             } else {
@@ -140,7 +148,7 @@ impl CredentialApi for FileCredential {
                 .set_permissions(Permissions::from_mode(0o600))?;
             staged.write_all(secret)?;
             staged.as_file().sync_all()?;
-            staged.replace("secret")?;
+            staged.replace(&self.file)?;
             sync_directory(&self.directory)
         };
         write().map_err(storage_error)
@@ -149,7 +157,7 @@ impl CredentialApi for FileCredential {
     fn delete_credential(&self) -> Result<()> {
         self.open()?;
         self.directory
-            .remove_file("secret")
+            .remove_file(&self.file)
             .map_err(storage_error)?;
         sync_directory(&self.directory).map_err(storage_error)
     }
@@ -165,12 +173,29 @@ impl CredentialApi for FileCredential {
     }
 
     fn get_specifiers(&self) -> Option<(String, String)> {
-        Some((crate::KEYRING_SERVICE.to_string(), self.user.clone()))
+        Some((self.service.clone(), self.user.clone()))
     }
 
     fn as_any(&self) -> &dyn Any {
         self
     }
+}
+
+// The identity's service is exact; a named secret's adds `/<name>` to it.
+fn secret_name(service: &str) -> Result<Option<&str>> {
+    match service.strip_prefix(crate::KEYRING_SERVICE) {
+        Some("") => Ok(None),
+        Some(rest) => {
+            let name = rest.strip_prefix('/').ok_or_else(unsupported)?;
+            asimov_core::validate_filename_component(name).map_err(|_| unsupported())?;
+            Ok(Some(name))
+        },
+        None => Err(unsupported()),
+    }
+}
+
+fn unsupported() -> Error {
+    Error::NotSupportedByStore("only ASIMOV identity and named-secret entries are supported".into())
 }
 
 fn private_directory(parent: &Dir, name: &str) -> io::Result<Dir> {
@@ -333,6 +358,148 @@ mod tests {
         fs::create_dir(root.path().join("public/new-user")).unwrap();
         assert!(store.ensure_secret_key("new-user").is_err());
         assert!(store.get_secret_key("new-user").unwrap().is_none());
+    }
+
+    #[test]
+    fn named_secrets_are_private_files_beside_the_secret_key() {
+        use secrecy::ExposeSecret;
+
+        let root = tempfile::tempdir().unwrap();
+        let mut store = keyring(root.path());
+        let key = store.ensure_secret_key("alice").unwrap().public();
+        let directory = root.path().join(".keyring/alice");
+        let secrets = directory.join("secrets");
+        assert!(!secrets.exists());
+        assert!(store.get_secret("alice", "vault").unwrap().is_none());
+        assert!(!store.delete_secret("alice", "vault").unwrap());
+
+        // A secret may be named after the files that it sits beside.
+        for name in ["vault", "secret", "lock"] {
+            store.set_secret("alice", name, "hunter2").unwrap();
+            assert_eq!(fs::read(secrets.join(name)).unwrap(), b"hunter2");
+        }
+        for (path, mode) in [(secrets.clone(), 0o700), (secrets.join("vault"), 0o600)] {
+            assert_eq!(
+                fs::metadata(path).unwrap().permissions().mode() & 0o777,
+                mode
+            );
+        }
+        assert_eq!(store.ensure_secret_key("alice").unwrap().public(), key);
+
+        // A replaced secret is a new file, not the old one rewritten.
+        let mut old_file = fs::File::open(secrets.join("vault")).unwrap();
+        store.set_secret("alice", "vault", "changed").unwrap();
+        let mut old_secret = Zeroizing::new(String::new());
+        old_file.read_to_string(&mut old_secret).unwrap();
+        assert_eq!(old_secret.as_str(), "hunter2");
+        drop(store);
+        let mut reopened = keyring(root.path());
+        let secret = reopened.get_secret("alice", "vault").unwrap().unwrap();
+        assert_eq!(secret.expose_secret(), "changed");
+        assert_eq!(fs::read_dir(&secrets).unwrap().count(), 3);
+
+        assert!(reopened.delete_secret("alice", "vault").unwrap());
+        assert!(!secrets.join("vault").exists());
+        assert!(reopened.get_secret("alice", "vault").unwrap().is_none());
+        assert!(!reopened.delete_secret("alice", "vault").unwrap());
+        assert_eq!(reopened.ensure_secret_key("alice").unwrap().public(), key);
+
+        // A user needs no identity to have secrets, and gets none by them.
+        reopened.set_secret("bob", "token", "s3cret").unwrap();
+        assert!(root.path().join(".keyring/bob/secrets/token").is_file());
+        assert!(!root.path().join(".keyring/bob/secret").exists());
+        assert!(!root.path().join("public/bob").exists());
+        assert!(reopened.get_secret_key("bob").unwrap().is_none());
+    }
+
+    #[test]
+    fn unsafe_and_corrupt_named_secrets_are_rejected() {
+        let root = tempfile::tempdir().unwrap();
+        let mut store = keyring(root.path());
+        store.set_secret("alice", "vault", "hunter2").unwrap();
+        let secrets = root.path().join(".keyring/alice/secrets");
+        let path = secrets.join("vault");
+        let outside = root.path().join("outside");
+        fs::write(&outside, "untouched").unwrap();
+        fs::set_permissions(&outside, fs::Permissions::from_mode(0o600)).unwrap();
+        let rejected = |store: &mut Keyring| {
+            store.get_secret("alice", "vault").is_err()
+                && store.set_secret("alice", "other", "x").is_ok()
+                && store.delete_secret("alice", "vault").is_err()
+        };
+
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o644)).unwrap();
+        assert!(rejected(&mut store));
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o600)).unwrap();
+
+        let original = secrets.join("vault.original");
+        fs::rename(&path, &original).unwrap();
+        symlink(&outside, &path).unwrap();
+        assert!(rejected(&mut store));
+        fs::remove_file(&path).unwrap();
+        fs::hard_link(&outside, &path).unwrap();
+        assert!(rejected(&mut store));
+        fs::remove_file(&path).unwrap();
+        assert_eq!(fs::read(&outside).unwrap(), b"untouched");
+
+        fs::write(&path, [0xff, 0xfe]).unwrap();
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o600)).unwrap();
+        assert!(matches!(
+            store.get_secret("alice", "vault"),
+            Err(KeyringError::CorruptNamedSecret)
+        ));
+        assert_eq!(fs::read(&path).unwrap(), [0xff, 0xfe]);
+        fs::rename(original, &path).unwrap();
+        assert!(store.get_secret("alice", "vault").unwrap().is_some());
+
+        // A permissive or replaced directory hides every secret in it.
+        fs::set_permissions(&secrets, fs::Permissions::from_mode(0o755)).unwrap();
+        assert!(store.get_secret("alice", "vault").is_err());
+        assert!(store.set_secret("alice", "vault", "changed").is_err());
+        fs::set_permissions(&secrets, fs::Permissions::from_mode(0o700)).unwrap();
+        let moved = root.path().join("moved");
+        fs::rename(&secrets, &moved).unwrap();
+        symlink(&moved, &secrets).unwrap();
+        assert!(store.get_secret("alice", "vault").is_err());
+        assert!(store.set_secret("alice", "vault", "changed").is_err());
+        assert_eq!(fs::read(moved.join("vault")).unwrap(), b"hunter2");
+    }
+
+    #[test]
+    fn only_asimov_services_are_supported() {
+        let root = tempfile::tempdir().unwrap();
+        let directory = Dir::open_ambient_dir(root.path(), cap_std::ambient_authority()).unwrap();
+        let store = FileStore::new(&directory).unwrap();
+        for service in ["sh.asimov", "sh.asimov/vault"] {
+            assert!(store.build(service, "alice", None).is_ok(), "{service:?}");
+        }
+        for service in [
+            "",
+            "other",
+            "sh.asimovx",
+            "sh.asimov.vault",
+            "sh.asimov/",
+            "sh.asimov//vault",
+            "sh.asimov/a/b",
+            "sh.asimov/..",
+            "sh.asimov/NUL",
+        ] {
+            assert!(
+                matches!(
+                    store.build(service, "alice", None),
+                    Err(Error::NotSupportedByStore(_))
+                ),
+                "{service:?}"
+            );
+        }
+        let modifiers = HashMap::from([("target", "default")]);
+        assert!(matches!(
+            store.build("sh.asimov/vault", "alice", Some(&modifiers)),
+            Err(Error::NotSupportedByStore(_))
+        ));
+        // Building an entry stores nothing.
+        let secrets = root.path().join(".keyring/alice/secrets");
+        assert_eq!(fs::read_dir(secrets).unwrap().count(), 0);
     }
 
     #[test]

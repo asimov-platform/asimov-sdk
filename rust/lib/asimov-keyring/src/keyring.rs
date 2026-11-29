@@ -8,10 +8,15 @@ use asimov_core::crates::cap_std::{self, fs::Dir};
 use asimov_directory::fs::StateDirectory;
 use asimov_id::PublicKey;
 use iroh_base::SecretKey;
-use secrecy::zeroize::Zeroizing;
+use secrecy::{
+    SecretString,
+    zeroize::{Zeroize, Zeroizing},
+};
 use std::{io::Write, path::PathBuf, sync::Mutex};
 
 /// Service name used to identify ASIMOV secret-key entries in the keyring store.
+///
+/// A named secret's entry has the service `sh.asimov/<name>`.
 pub const KEYRING_SERVICE: &str = "sh.asimov";
 
 /// Stores user secret keys in a selected backend and public keys in local files.
@@ -32,6 +37,11 @@ pub const KEYRING_SERVICE: &str = "sh.asimov";
 /// The file backend also locks secret-key operations across processes.
 /// Operations return [`KeyringError::LockPoisoned`] if a coordination lock
 /// cannot be acquired because a previous holder panicked.
+///
+/// The same backend also holds named secrets: text such as passwords and
+/// tokens, kept beside a user's secret key under a name of the caller's
+/// choosing. See [`Self::set_secret`]. They have no public part and no cache
+/// file, and never affect the user's keys.
 ///
 /// Available with the `std` feature.
 #[derive(Clone)]
@@ -339,6 +349,74 @@ impl Keyring {
         writeln!(file, "{public_key}")?;
         file.as_file().sync_all()?;
         Ok(file)
+    }
+
+    /// Retrieves a user's named secret from this handle's backend.
+    ///
+    /// Returns `Ok(None)` when the user has no secret of that name.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`KeyringError::InvalidUser`] or [`KeyringError::InvalidName`]
+    /// before any backend access, an error if the entry cannot be accessed or
+    /// read, or [`KeyringError::CorruptNamedSecret`] if it does not hold text.
+    pub fn get_secret(&self, user: &str, name: &str) -> Result<Option<SecretString>, KeyringError> {
+        match self.secret_entry(user, name)?.get_password() {
+            Ok(secret) => Ok(Some(SecretString::from(secret))),
+            Err(keyring_core::Error::NoEntry) => Ok(None),
+            // The error carries the stored bytes, which must go no further.
+            Err(keyring_core::Error::BadEncoding(mut secret)) => {
+                secret.zeroize();
+                Err(KeyringError::CorruptNamedSecret)
+            },
+            Err(error) => Err(error.into()),
+        }
+    }
+
+    /// Stores a named secret for a user, replacing any that has the name.
+    ///
+    /// A secret is text, such as a password or a token. It is stored as the
+    /// platform stores text, not encoded further, so the platform's own
+    /// keychain application shows it as it is. Its entry there has the
+    /// service `sh.asimov/<name>` and the user as account. The file backend
+    /// keeps it in `.keyring/<user>/secrets/<name>`, replaced atomically.
+    ///
+    /// Names must be portable, single filename components, as user names must.
+    /// A user's secrets are independent of each other and of the user's keys:
+    /// [`Self::rekey`] leaves them alone. Native stores may limit a secret's
+    /// length.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`KeyringError::InvalidUser`] or [`KeyringError::InvalidName`]
+    /// before any backend access, or an error if the entry cannot be accessed
+    /// or written.
+    pub fn set_secret(&mut self, user: &str, name: &str, secret: &str) -> Result<(), KeyringError> {
+        self.secret_entry(user, name)?.set_password(secret)?;
+        Ok(())
+    }
+
+    /// Deletes a user's named secret, and returns whether there was one.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`KeyringError::InvalidUser`] or [`KeyringError::InvalidName`]
+    /// before any backend access, or an error if the entry cannot be accessed
+    /// or deleted.
+    pub fn delete_secret(&mut self, user: &str, name: &str) -> Result<bool, KeyringError> {
+        match self.secret_entry(user, name)?.delete_credential() {
+            Ok(()) => Ok(true),
+            Err(keyring_core::Error::NoEntry) => Ok(false),
+            Err(error) => Err(error.into()),
+        }
+    }
+
+    // Each operation on a named secret is one backend call, which the backend
+    // makes atomic, so they take none of the locks that key pairs need.
+    fn secret_entry(&self, user: &str, name: &str) -> Result<keyring_core::Entry, KeyringError> {
+        asimov_core::validate_filename_component(user)?;
+        asimov_core::validate_filename_component(name).map_err(KeyringError::InvalidName)?;
+        Ok(self.store()?.secret_entry(user, name)?)
     }
 }
 
@@ -955,6 +1033,206 @@ mod tests {
                     keyring.get_public_key(user).unwrap(),
                     Some(secret.public().into())
                 );
+            }
+        });
+    }
+
+    fn exposed(secret: Option<SecretString>) -> Option<alloc::string::String> {
+        use secrecy::ExposeSecret;
+        secret.map(|secret| secret.expose_secret().to_string())
+    }
+
+    #[test]
+    fn named_secrets_are_stored_replaced_and_deleted() {
+        with_keyring(|keyring| {
+            let user = "alice";
+            assert!(keyring.get_secret(user, "vault").unwrap().is_none());
+            assert!(!keyring.delete_secret(user, "vault").unwrap());
+
+            for secret in ["hunter2", "correct horse battery staple", "пароль 🔑"] {
+                keyring.set_secret(user, "vault", secret).unwrap();
+                assert_eq!(
+                    exposed(keyring.get_secret(user, "vault").unwrap()).as_deref(),
+                    Some(secret)
+                );
+            }
+            // Another handle on the backend sees the same secret.
+            assert!(keyring.clone().get_secret(user, "vault").unwrap().is_some());
+
+            assert!(keyring.delete_secret(user, "vault").unwrap());
+            assert!(keyring.get_secret(user, "vault").unwrap().is_none());
+            assert!(!keyring.delete_secret(user, "vault").unwrap());
+        });
+    }
+
+    #[test]
+    fn named_secrets_are_independent_of_keys_and_each_other() {
+        with_keyring(|keyring| {
+            let key = keyring.ensure_secret_key("alice").unwrap();
+            keyring.set_secret("alice", "vault", "one").unwrap();
+            keyring.set_secret("alice", "token", "two").unwrap();
+            keyring.set_secret("bob", "vault", "three").unwrap();
+            // A secret may even be named after its user, or after the key.
+            keyring.set_secret("alice", "alice", "four").unwrap();
+            keyring.set_secret("alice", "secret", "five").unwrap();
+            let get =
+                |keyring: &Keyring, user, name| exposed(keyring.get_secret(user, name).unwrap());
+            assert_eq!(get(keyring, "alice", "vault").as_deref(), Some("one"));
+            assert_eq!(get(keyring, "alice", "token").as_deref(), Some("two"));
+            assert_eq!(get(keyring, "bob", "vault").as_deref(), Some("three"));
+            assert_eq!(get(keyring, "alice", "alice").as_deref(), Some("four"));
+            assert_eq!(get(keyring, "alice", "secret").as_deref(), Some("five"));
+            assert_eq!(get(keyring, "bob", "token"), None);
+
+            // Secrets create no identity, change none, and publish nothing.
+            assert_eq!(
+                keyring.get_secret_key("alice").unwrap().unwrap().public(),
+                key.public()
+            );
+            assert!(keyring.get_secret_key("bob").unwrap().is_none());
+            assert!(keyring.get_public_key("bob").unwrap().is_none());
+            assert_eq!(std::fs::read_dir(&keyring.path).unwrap().count(), 1);
+
+            // Nor do the keys and the other secrets notice a secret going.
+            let (rotated, _) = keyring.rekey("alice").unwrap();
+            assert!(keyring.delete_secret("alice", "vault").unwrap());
+            assert_eq!(get(keyring, "alice", "vault"), None);
+            assert_eq!(get(keyring, "alice", "token").as_deref(), Some("two"));
+            assert_eq!(get(keyring, "bob", "vault").as_deref(), Some("three"));
+            assert_eq!(
+                keyring.get_secret_key("alice").unwrap().unwrap().public(),
+                rotated.public()
+            );
+        });
+    }
+
+    #[test]
+    fn named_secrets_that_are_not_text_are_reported_without_their_contents() {
+        with_keyring(|keyring| {
+            let entry = keyring
+                .store()
+                .unwrap()
+                .secret_entry("alice", "vault")
+                .unwrap();
+            let stored = Zeroizing::new(alloc::vec![0xff, 0xfe, 0x2a]);
+            entry.set_secret(stored.as_slice()).unwrap();
+            let error = keyring.get_secret("alice", "vault").unwrap_err();
+            assert!(matches!(error, KeyringError::CorruptNamedSecret));
+            assert!(!alloc::format!("{error} {error:?}").contains("42"));
+            // Corruption is not absence: the entry is left for the caller.
+            assert_eq!(
+                Zeroizing::new(entry.get_secret().unwrap()).as_slice(),
+                stored.as_slice()
+            );
+            keyring.set_secret("alice", "vault", "hunter2").unwrap();
+            assert!(keyring.get_secret("alice", "vault").unwrap().is_some());
+        });
+    }
+
+    #[test]
+    fn named_secret_backend_errors_are_returned_and_change_nothing() {
+        with_keyring(|keyring| {
+            keyring.set_secret("alice", "vault", "hunter2").unwrap();
+            let entry = keyring
+                .store()
+                .unwrap()
+                .secret_entry("alice", "vault")
+                .unwrap();
+            let mock: &keyring_core::mock::Cred = entry.as_any().downcast_ref().unwrap();
+            let denied = || {
+                keyring_core::Error::NoStorageAccess(alloc::boxed::Box::new(std::io::Error::from(
+                    std::io::ErrorKind::PermissionDenied,
+                )))
+            };
+            let failed = |result: Result<(), KeyringError>| {
+                matches!(
+                    result,
+                    Err(KeyringError::KeyringError(
+                        keyring_core::Error::NoStorageAccess(_)
+                    ))
+                )
+            };
+            mock.set_error(denied());
+            assert!(failed(keyring.get_secret("alice", "vault").map(|_| ())));
+            mock.set_error(denied());
+            assert!(failed(keyring.set_secret("alice", "vault", "changed")));
+            mock.set_error(denied());
+            assert!(failed(keyring.delete_secret("alice", "vault").map(|_| ())));
+            assert_eq!(
+                exposed(keyring.get_secret("alice", "vault").unwrap()).as_deref(),
+                Some("hunter2")
+            );
+        });
+    }
+
+    #[test]
+    fn named_secrets_reject_invalid_users_and_names_before_accessing_storage() {
+        with_keyring(|keyring| {
+            for invalid in [
+                "",
+                ".",
+                "..",
+                "../victim",
+                "a/b",
+                "a\\b",
+                "key:stream",
+                "key\0",
+                "key.",
+                "NUL",
+            ] {
+                assert!(
+                    matches!(
+                        keyring.get_secret("alice", invalid),
+                        Err(KeyringError::InvalidName(_))
+                    ),
+                    "{invalid:?}"
+                );
+                assert!(
+                    matches!(
+                        keyring.set_secret("alice", invalid, "hunter2"),
+                        Err(KeyringError::InvalidName(_))
+                    ),
+                    "{invalid:?}"
+                );
+                assert!(
+                    matches!(
+                        keyring.delete_secret("alice", invalid),
+                        Err(KeyringError::InvalidName(_))
+                    ),
+                    "{invalid:?}"
+                );
+                // The user is checked first, and reported as such.
+                assert!(
+                    matches!(
+                        keyring.get_secret(invalid, "vault"),
+                        Err(KeyringError::InvalidUser(_))
+                    ),
+                    "{invalid:?}"
+                );
+                assert!(
+                    matches!(
+                        keyring.set_secret(invalid, invalid, "hunter2"),
+                        Err(KeyringError::InvalidUser(_))
+                    ),
+                    "{invalid:?}"
+                );
+                assert!(
+                    matches!(
+                        keyring.delete_secret(invalid, "vault"),
+                        Err(KeyringError::InvalidUser(_))
+                    ),
+                    "{invalid:?}"
+                );
+            }
+            for name in [
+                "vault.ChWu7CqYFTXcnFwLNyQbM",
+                "API token",
+                "金庫",
+                ".hidden",
+            ] {
+                keyring.set_secret("alice", name, "hunter2").unwrap();
+                assert!(keyring.get_secret("alice", name).unwrap().is_some());
+                assert!(keyring.delete_secret("alice", name).unwrap());
             }
         });
     }

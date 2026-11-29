@@ -17,6 +17,10 @@ pub enum KeyringError {
     #[error("invalid keyring user: {0}")]
     InvalidUser(#[from] asimov_core::InvalidFilenameComponent),
 
+    /// A secret name is not a portable, single filename component.
+    #[error("invalid secret name: {0}")]
+    InvalidName(#[source] asimov_core::InvalidFilenameComponent),
+
     /// A panic poisoned an in-process keyring coordination lock.
     #[cfg(feature = "std")]
     #[error("keyring coordination lock poisoned")]
@@ -28,6 +32,10 @@ pub enum KeyringError {
         /// Number of bytes in the stored secret.
         length: usize,
     },
+
+    /// A stored named secret is not text; its contents are never included.
+    #[error("corrupt named secret: not text")]
+    CorruptNamedSecret,
 
     /// A filesystem or other I/O operation failed.
     ///

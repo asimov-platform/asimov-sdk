@@ -14,8 +14,13 @@
 //! later becomes available, preserving identity.
 //! Other platforms default to their native backend.
 //!
+//! The same backend holds a user's named secrets: text such as passwords and
+//! tokens, each stored as it is under the service `sh.asimov/<name>`.
+//!
 //! File secrets are stored in `$HOME/.asimov/.keyring/<user>/secret` as
 //! unencrypted key bytes, protected by directory mode 0700 and file mode 0600.
+//! Named secrets are files of unencrypted text in the `secrets` directory
+//! beside it, protected likewise.
 //! Mount the user's `.asimov` directory on persistent storage to retain the
 //! identity across container recreation. Like the native keyring's public-key
 //! cache, this path uses the home directory, not `ASIMOV_ROOT`.
