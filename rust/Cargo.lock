@@ -1371,6 +1371,7 @@ dependencies = [
  "asimov-core",
  "asimov-directory",
  "asimov-id",
+ "bon",
  "bs58",
  "cap-tempfile",
  "clap",

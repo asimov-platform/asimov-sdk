@@ -3,7 +3,10 @@
 #![cfg(feature = "std")]
 
 use super::{KeyringError, store::Store};
-use alloc::{string::ToString, sync::Arc};
+use alloc::{
+    string::{String, ToString},
+    sync::Arc,
+};
 use asimov_core::crates::cap_std::{self, fs::Dir};
 use asimov_directory::fs::StateDirectory;
 use asimov_id::PublicKey;
@@ -16,14 +19,18 @@ use std::{io::Write, path::PathBuf, sync::Mutex};
 
 /// Service name used to identify ASIMOV secret-key entries in the keyring store.
 ///
-/// A named secret's entry has the service `sh.asimov/<name>`.
+/// A named secret's entry has the service `sh.asimov/<name>`. A keyring has
+/// this service unless `Keyring::builder` names another.
 pub const KEYRING_SERVICE: &str = "sh.asimov";
 
 /// Stores user secret keys in a selected backend and public keys in local files.
 ///
-/// Secret keys are indexed by [`KEYRING_SERVICE`] and a user name. Public keys
-/// are stored as text in the `keyring` subdirectory of the ASIMOV home state
-/// directory. User names must be portable, single filename components; invalid
+/// Secret keys are indexed by the keyring's service, which is
+/// [`KEYRING_SERVICE`] by default, and a user name. Public keys are stored as
+/// text in the `keyring` subdirectory of the state directory, which is the
+/// ASIMOV home state directory by default. With the `builder` feature,
+/// `Keyring::builder` sets either.
+/// User names must be portable, single filename components; invalid
 /// names return [`KeyringError::InvalidUser`] before any backend or file access.
 /// Reads cannot follow symlinks outside the opened cache directory, and atomic
 /// writes replace the named entry rather than following its symlink target.
@@ -50,12 +57,66 @@ pub struct Keyring {
     #[cfg(test)]
     path: PathBuf,
     directory: Arc<Dir>,
+    service: Arc<str>,
     store: Arc<Mutex<StoreState>>,
 }
 
 enum StoreState {
     Unopened(Dir),
     Open(Arc<Store>),
+}
+
+#[cfg(feature = "builder")]
+#[bon::bon]
+impl Keyring {
+    /// Opens a keyring with a state directory, service, or backend of the
+    /// caller's choosing.
+    ///
+    /// Every option has a default, so `Keyring::builder().build()` is
+    /// [`Self::open`]. An application that embeds ASIMOV sets them to keep
+    /// its keys and secrets apart from the user's own ASIMOV installation:
+    ///
+    /// ```no_run
+    /// # use asimov_keyring::Keyring;
+    /// let keyring = Keyring::builder()
+    ///     .directory("/var/lib/example")
+    ///     .service("com.example")
+    ///     .build()?;
+    /// # Ok::<(), asimov_keyring::KeyringError>(())
+    /// ```
+    ///
+    /// A state directory serves one service: neither its public-key files nor
+    /// the file backend's secrets carry the service. On a platform backend,
+    /// keyrings of one service share their entries whatever their directories.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`KeyringError::InvalidService`] before any file access, or an
+    /// error if the state directory cannot be located, created, or opened, or
+    /// a coordination lock has been poisoned. Without a given store, backend
+    /// configuration and access errors are deferred as [`Self::open`] defers
+    /// them.
+    ///
+    /// Available with the `builder` feature.
+    #[builder]
+    pub fn builder(
+        /// The state directory, created if needed. Public keys are kept in
+        /// its `keyring` subdirectory, and the file backend's secrets in
+        /// `.keyring`. Defaults to the ASIMOV home state directory.
+        #[builder(into)]
+        directory: Option<PathBuf>,
+        /// The service that identifies the keyring's entries in the backend:
+        /// a portable, single filename component, as user names must be.
+        /// Defaults to [`KEYRING_SERVICE`].
+        #[builder(into)]
+        service: Option<String>,
+        /// The backend that holds the secrets, shared and kept alive as
+        /// [`Self::with_store`] describes. Defaults to the platform's,
+        /// selected as [`Self::open`] describes.
+        store: Option<Arc<keyring_core::CredentialStore>>,
+    ) -> Result<Self, KeyringError> {
+        Self::open_with(directory, service, store)
+    }
 }
 
 impl Keyring {
@@ -91,6 +152,8 @@ impl Keyring {
     /// On Unix, `ASIMOV_KEYRING_BACKEND=file` selects private, persistent files
     /// explicitly; `native` forces the platform backend without fallback.
     /// See the [crate documentation](crate) for storage and deployment.
+    /// With the `builder` feature, `Keyring::builder` opens a keyring
+    /// elsewhere, or with another service.
     ///
     /// # Errors
     ///
@@ -98,15 +161,37 @@ impl Keyring {
     /// Backend configuration and access errors are deferred to secret-key
     /// operations. Unrecognized backend names never select a fallback store.
     pub fn open() -> Result<Self, KeyringError> {
-        let state = StateDirectory::home()?;
-        let root = Dir::open_ambient_dir(state.as_str(), cap_std::ambient_authority())?;
+        Self::open_with(None, None, None)
+    }
+
+    // Opens a keyring, taking the default for each option that is `None`.
+    fn open_with(
+        directory: Option<PathBuf>,
+        service: Option<String>,
+        store: Option<Arc<keyring_core::CredentialStore>>,
+    ) -> Result<Self, KeyringError> {
+        let service = service.as_deref().unwrap_or(KEYRING_SERVICE);
+        asimov_core::validate_filename_component(service).map_err(KeyringError::InvalidService)?;
+        let path = match directory {
+            Some(path) => {
+                std::fs::create_dir_all(&path)?;
+                path
+            },
+            None => StateDirectory::home()?.as_str().into(),
+        };
+        let root = Dir::open_ambient_dir(&path, cap_std::ambient_authority())?;
         root.create_dir_all("keyring")?;
         let directory = Arc::new(root.open_dir("keyring")?);
+        let store = match store {
+            Some(backend) => StoreState::Open(Store::shared(backend)?),
+            None => StoreState::Unopened(root),
+        };
         Ok(Self {
             #[cfg(test)]
-            path: state.join("keyring").into(),
+            path: path.join("keyring"),
             directory,
-            store: Arc::new(Mutex::new(StoreState::Unopened(root))),
+            service: service.into(),
+            store: Arc::new(Mutex::new(store)),
         })
     }
 
@@ -134,6 +219,7 @@ impl Keyring {
             #[cfg(test)]
             path,
             directory,
+            service: KEYRING_SERVICE.into(),
             store: Arc::new(Mutex::new(StoreState::Open(Store::shared(backend)?))),
         })
     }
@@ -142,7 +228,7 @@ impl Keyring {
         let mut state = self.store.lock().map_err(|_| KeyringError::LockPoisoned)?;
         let store = match &*state {
             StoreState::Open(store) => return Ok(store.clone()),
-            StoreState::Unopened(root) => Store::configured(root)?,
+            StoreState::Unopened(root) => Store::configured(root, &self.service)?,
         };
         *state = StoreState::Open(store.clone());
         Ok(store)
@@ -216,7 +302,7 @@ impl Keyring {
 
     /// Retrieves a user's secret key from this handle's backend.
     ///
-    /// Returns `Ok(None)` when no entry exists for [`KEYRING_SERVICE`] and
+    /// Returns `Ok(None)` when no entry exists for the keyring's service and
     /// `user`. Temporary secret-byte buffers are zeroized on success and error.
     ///
     /// # Errors
@@ -235,7 +321,7 @@ impl Keyring {
 
     fn read_secret_key(&self, user: &str) -> Result<Option<SecretKey>, KeyringError> {
         let store = self.store()?;
-        match store.entry(user)?.get_secret() {
+        match store.entry(&self.service, user)?.get_secret() {
             Ok(secret) => store.secret_key(&Zeroizing::new(secret)).map(Some),
             Err(keyring_core::Error::NoEntry) => Ok(None),
             Err(error) => Err(error.into()),
@@ -297,7 +383,7 @@ impl Keyring {
 
     fn replace_key_pair(&self, user: &str) -> Result<(SecretKey, PublicKey), KeyringError> {
         let store = self.store()?;
-        let entry = store.entry(user)?;
+        let entry = store.entry(&self.service, user)?;
         let previous_secret = match entry.get_secret() {
             Ok(secret) => Some(Zeroizing::new(secret)),
             Err(keyring_core::Error::NoEntry) => None,
@@ -378,8 +464,9 @@ impl Keyring {
     /// A secret is text, such as a password or a token. It is stored as the
     /// platform stores text, not encoded further, so the platform's own
     /// keychain application shows it as it is. Its entry there has the
-    /// service `sh.asimov/<name>` and the user as account. The file backend
-    /// keeps it in `.keyring/<user>/secrets/<name>`, replaced atomically.
+    /// service `<service>/<name>`, which is `sh.asimov/<name>` by default,
+    /// and the user as account. The file backend keeps it in
+    /// `.keyring/<user>/secrets/<name>`, replaced atomically.
     ///
     /// Names must be portable, single filename components, as user names must.
     /// A user's secrets are independent of each other and of the user's keys:
@@ -416,7 +503,7 @@ impl Keyring {
     fn secret_entry(&self, user: &str, name: &str) -> Result<keyring_core::Entry, KeyringError> {
         asimov_core::validate_filename_component(user)?;
         asimov_core::validate_filename_component(name).map_err(KeyringError::InvalidName)?;
-        Ok(self.store()?.secret_entry(user, name)?)
+        Ok(self.store()?.secret_entry(&self.service, user, name)?)
     }
 }
 
@@ -436,7 +523,11 @@ mod tests {
     fn stored_secrets_require_exact_length() {
         with_keyring(|keyring| {
             let user = "secret-length-test";
-            let entry = keyring.store().unwrap().entry(user).unwrap();
+            let entry = keyring
+                .store()
+                .unwrap()
+                .entry(KEYRING_SERVICE, user)
+                .unwrap();
             assert!(keyring.get_secret_key(user).unwrap().is_none());
 
             for length in [0, 1, 31, 33, 64] {
@@ -477,7 +568,7 @@ mod tests {
         keyring
             .store()
             .unwrap()
-            .entry(user)
+            .entry(KEYRING_SERVICE, user)
             .unwrap()
             .set_secret(secret.as_slice())
             .unwrap();
@@ -493,7 +584,11 @@ mod tests {
             let cached: PublicKey = SecretKey::from_bytes(&[7; 32]).public().into();
             let contents = alloc::format!("  {cached}\n\n");
             std::fs::write(keyring.path.join(user), &contents).unwrap();
-            let entry = keyring.store().unwrap().entry(user).unwrap();
+            let entry = keyring
+                .store()
+                .unwrap()
+                .entry(KEYRING_SERVICE, user)
+                .unwrap();
             let mock: &keyring_core::mock::Cred = entry.as_any().downcast_ref().unwrap();
             mock.set_error(keyring_core::Error::NoStorageAccess(
                 alloc::boxed::Box::new(std::io::Error::from(std::io::ErrorKind::PermissionDenied)),
@@ -546,7 +641,11 @@ mod tests {
         with_keyring(|keyring| {
             let user = "invalid-public";
             let secret = store_secret(keyring, user);
-            let entry = keyring.store().unwrap().entry(user).unwrap();
+            let entry = keyring
+                .store()
+                .unwrap()
+                .entry(KEYRING_SERVICE, user)
+                .unwrap();
             let mock: &keyring_core::mock::Cred = entry.as_any().downcast_ref().unwrap();
             mock.set_error(keyring_core::Error::Invalid(
                 "test".into(),
@@ -685,7 +784,11 @@ mod tests {
     fn failed_rekey_publication_restores_the_previous_entry() {
         with_keyring(|keyring| {
             let user = "failed-rekey";
-            let entry = keyring.store().unwrap().entry(user).unwrap();
+            let entry = keyring
+                .store()
+                .unwrap()
+                .entry(KEYRING_SERVICE, user)
+                .unwrap();
             let path = keyring.path.join(user);
             // A directory at the destination allows staging but prevents rename.
             std::fs::create_dir(&path).unwrap();
@@ -747,7 +850,11 @@ mod tests {
         with_keyring(|keyring| {
             let user = "backend-error";
             let secret = store_secret(keyring, user);
-            let entry = keyring.store().unwrap().entry(user).unwrap();
+            let entry = keyring
+                .store()
+                .unwrap()
+                .entry(KEYRING_SERVICE, user)
+                .unwrap();
             let mock: &keyring_core::mock::Cred = entry.as_any().downcast_ref().unwrap();
             let path = keyring.path.join(user);
             std::fs::write(&path, "untouched cache").unwrap();
@@ -1022,7 +1129,12 @@ mod tests {
                     "{user:?}"
                 );
                 assert!(matches!(
-                    keyring.store().unwrap().entry(user).unwrap().get_secret(),
+                    keyring
+                        .store()
+                        .unwrap()
+                        .entry(KEYRING_SERVICE, user)
+                        .unwrap()
+                        .get_secret(),
                     Err(keyring_core::Error::NoEntry)
                 ));
             }
@@ -1112,7 +1224,7 @@ mod tests {
             let entry = keyring
                 .store()
                 .unwrap()
-                .secret_entry("alice", "vault")
+                .secret_entry(KEYRING_SERVICE, "alice", "vault")
                 .unwrap();
             let stored = Zeroizing::new(alloc::vec![0xff, 0xfe, 0x2a]);
             entry.set_secret(stored.as_slice()).unwrap();
@@ -1136,7 +1248,7 @@ mod tests {
             let entry = keyring
                 .store()
                 .unwrap()
-                .secret_entry("alice", "vault")
+                .secret_entry(KEYRING_SERVICE, "alice", "vault")
                 .unwrap();
             let mock: &keyring_core::mock::Cred = entry.as_any().downcast_ref().unwrap();
             let denied = || {
@@ -1235,6 +1347,81 @@ mod tests {
                 assert!(keyring.delete_secret("alice", name).unwrap());
             }
         });
+    }
+
+    #[cfg(feature = "builder")]
+    #[test]
+    fn builder_keeps_services_apart_on_a_shared_backend() {
+        use keyring_core::api::CredentialStoreApi;
+        let root = tempfile::tempdir().unwrap();
+        let backend = keyring_core::mock::Store::new().unwrap();
+        let open = |directory: &str, service: Option<&str>| {
+            Keyring::builder()
+                .directory(root.path().join(directory))
+                .maybe_service(service)
+                .store(backend.clone())
+                .build()
+                .unwrap()
+        };
+        let mut ours = open("asimov", None);
+        let mut theirs = open("nested/embedded", Some("com.example"));
+
+        // Each service has an identity of its own for the same user, with its
+        // public key in the `keyring` subdirectory of its state directory.
+        let our_key = ours.ensure_secret_key("alice").unwrap();
+        let their_key = theirs.ensure_secret_key("alice").unwrap();
+        assert_ne!(our_key.public(), their_key.public());
+        assert_eq!(theirs.path, root.path().join("nested/embedded/keyring"));
+        assert_eq!(
+            std::fs::read_to_string(theirs.path.join("alice")).unwrap(),
+            alloc::format!("{}\n", PublicKey::from(their_key.public()))
+        );
+
+        // Named secrets are as separate.
+        ours.set_secret("alice", "token", "one").unwrap();
+        theirs.set_secret("alice", "token", "two").unwrap();
+        let secret = |keyring: &Keyring| exposed(keyring.get_secret("alice", "token").unwrap());
+        assert_eq!(secret(&ours).as_deref(), Some("one"));
+        assert_eq!(secret(&theirs).as_deref(), Some("two"));
+
+        // The backend's entries carry the service that the builder was given.
+        let entry = |service: &str| backend.build(service, "alice", None).unwrap();
+        assert_eq!(entry("sh.asimov/token").get_password().unwrap(), "one");
+        assert_eq!(entry("com.example/token").get_password().unwrap(), "two");
+        for (service, key) in [("sh.asimov", &our_key), ("com.example", &their_key)] {
+            let stored = Zeroizing::new(entry(service).get_secret().unwrap());
+            assert_eq!(stored.as_slice(), Zeroizing::new(key.to_bytes()).as_slice());
+        }
+        // Deleting one service's secret leaves the other's.
+        assert!(ours.delete_secret("alice", "token").unwrap());
+        assert_eq!(secret(&theirs).as_deref(), Some("two"));
+
+        // Reopening the directory with its service finds the same identity.
+        let reopened = open("nested/embedded", Some("com.example"));
+        assert_eq!(
+            reopened.get_secret_key("alice").unwrap().unwrap().public(),
+            their_key.public()
+        );
+        assert_eq!(secret(&reopened).as_deref(), Some("two"));
+    }
+
+    #[cfg(feature = "builder")]
+    #[test]
+    fn builder_rejects_invalid_services_before_any_file_access() {
+        let root = tempfile::tempdir().unwrap();
+        let directory = root.path().join("state");
+        for service in ["", ".", "..", "a/b", "com.example/", "com.example.", "NUL"] {
+            let result = Keyring::builder()
+                .directory(&directory)
+                .service(service)
+                .store(keyring_core::mock::Store::new().unwrap())
+                .build();
+            assert!(
+                matches!(result, Err(KeyringError::InvalidService(_))),
+                "{service:?}"
+            );
+        }
+        assert!(!directory.exists());
     }
 
     #[cfg(unix)]

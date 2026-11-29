@@ -21,6 +21,10 @@ pub enum KeyringError {
     #[error("invalid secret name: {0}")]
     InvalidName(#[source] asimov_core::InvalidFilenameComponent),
 
+    /// A service name is not a portable, single filename component.
+    #[error("invalid keyring service: {0}")]
+    InvalidService(#[source] asimov_core::InvalidFilenameComponent),
+
     /// A panic poisoned an in-process keyring coordination lock.
     #[cfg(feature = "std")]
     #[error("keyring coordination lock poisoned")]

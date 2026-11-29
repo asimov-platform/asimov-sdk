@@ -21,15 +21,19 @@ pub(crate) const DIRECTORY: &str = ".keyring";
 // A user's named secrets, one file each, beside the user's secret key.
 const SECRETS: &str = "secrets";
 
-/// Private to this crate: only ASIMOV entries use this file layout.
+/// Private to this crate: only a keyring's own entries use this file layout.
 pub(crate) struct FileStore {
     directory: Arc<Dir>,
+    // The service of the keyring that the store belongs to. The files do not
+    // carry it, so the store builds entries of no other service.
+    service: String,
 }
 
 impl FileStore {
-    pub(crate) fn new(root: &Dir) -> io::Result<Self> {
+    pub(crate) fn new(root: &Dir, service: &str) -> io::Result<Self> {
         Ok(Self {
             directory: Arc::new(private_directory(root, DIRECTORY)?),
+            service: service.into(),
         })
     }
 
@@ -84,7 +88,7 @@ impl CredentialStoreApi for FileStore {
         if modifiers.is_some_and(|m| !m.is_empty()) {
             return Err(unsupported());
         }
-        let name = secret_name(service)?;
+        let name = secret_name(&self.service, service)?;
         let directory = self.user_directory(user).map_err(storage_error)?;
         let (directory, file) = match name {
             None => (directory, "secret"),
@@ -181,9 +185,10 @@ impl CredentialApi for FileCredential {
     }
 }
 
-// The identity's service is exact; a named secret's adds `/<name>` to it.
-fn secret_name(service: &str) -> Result<Option<&str>> {
-    match service.strip_prefix(crate::KEYRING_SERVICE) {
+// The identity's service is the keyring's own, exactly; a named secret's adds
+// `/<name>` to it.
+fn secret_name<'a>(keyring: &str, service: &'a str) -> Result<Option<&'a str>> {
+    match service.strip_prefix(keyring) {
         Some("") => Ok(None),
         Some(rest) => {
             let name = rest.strip_prefix('/').ok_or_else(unsupported)?;
@@ -195,7 +200,9 @@ fn secret_name(service: &str) -> Result<Option<&str>> {
 }
 
 fn unsupported() -> Error {
-    Error::NotSupportedByStore("only ASIMOV identity and named-secret entries are supported".into())
+    Error::NotSupportedByStore(
+        "only the keyring's identity and named-secret entries are supported".into(),
+    )
 }
 
 fn private_directory(parent: &Dir, name: &str) -> io::Result<Dir> {
@@ -268,7 +275,7 @@ mod tests {
         let directory = Dir::open_ambient_dir(root, cap_std::ambient_authority()).unwrap();
         Keyring::with_store(
             root.join("public"),
-            Arc::new(FileStore::new(&directory).unwrap()),
+            Arc::new(FileStore::new(&directory, crate::KEYRING_SERVICE).unwrap()),
         )
         .unwrap()
     }
@@ -466,16 +473,31 @@ mod tests {
     }
 
     #[test]
-    fn only_asimov_services_are_supported() {
+    fn only_the_keyrings_own_services_are_supported() {
         let root = tempfile::tempdir().unwrap();
         let directory = Dir::open_ambient_dir(root.path(), cap_std::ambient_authority()).unwrap();
-        let store = FileStore::new(&directory).unwrap();
+        // A store bound to another service takes that one, and no longer ours.
+        let other = FileStore::new(&directory, "com.example").unwrap();
+        for service in ["com.example", "com.example/vault"] {
+            assert!(other.build(service, "bob", None).is_ok(), "{service:?}");
+        }
+        for service in ["sh.asimov", "sh.asimov/vault", "com.example.vault"] {
+            assert!(
+                matches!(
+                    other.build(service, "bob", None),
+                    Err(Error::NotSupportedByStore(_))
+                ),
+                "{service:?}"
+            );
+        }
+        let store = FileStore::new(&directory, crate::KEYRING_SERVICE).unwrap();
         for service in ["sh.asimov", "sh.asimov/vault"] {
             assert!(store.build(service, "alice", None).is_ok(), "{service:?}");
         }
         for service in [
             "",
             "other",
+            "com.example",
             "sh.asimovx",
             "sh.asimov.vault",
             "sh.asimov/",

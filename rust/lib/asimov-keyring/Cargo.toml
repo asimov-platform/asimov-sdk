@@ -25,7 +25,8 @@ std = ["asimov-core/std", "dep:cap-tempfile", "dep:whoami", "native"]
 unstable = []
 
 # Features:
-all = []
+all = ["builder"]
+builder = ["dep:bon"]
 
 # Platform keyring stores, enabled by `std`:
 native = [
@@ -56,6 +57,7 @@ secrecy.workspace = true
 thiserror.workspace = true
 
 # Features:
+bon = { workspace = true, optional = true }
 cap-tempfile = { workspace = true, optional = true }
 
 # Interoperability:

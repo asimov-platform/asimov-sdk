@@ -20,15 +20,16 @@ pub(crate) struct Store {
 }
 
 impl Store {
-    pub(crate) fn configured(_root: &Dir) -> Result<Arc<Self>, KeyringError> {
+    // The service is that of the keyring, which a file store is bound to.
+    pub(crate) fn configured(_root: &Dir, _service: &str) -> Result<Arc<Self>, KeyringError> {
         match std::env::var_os("ASIMOV_KEYRING_BACKEND").as_deref() {
             #[cfg(target_os = "linux")]
-            None => Self::automatic(_root, Self::platform),
+            None => Self::automatic(_root, _service, Self::platform),
             #[cfg(not(target_os = "linux"))]
             None => Self::platform(),
             Some(value) if value == "native" => Self::platform(),
             #[cfg(unix)]
-            Some(value) if value == "file" => Self::file(_root),
+            Some(value) if value == "file" => Self::file(_root, _service),
             _ => Err(keyring_core::Error::Invalid(
                 "ASIMOV_KEYRING_BACKEND".into(),
                 "expected native, or file on Unix".into(),
@@ -38,25 +39,27 @@ impl Store {
     }
 
     #[cfg(unix)]
-    fn file(root: &Dir) -> Result<Arc<Self>, KeyringError> {
-        Self::shared(Arc::new(crate::file_store::FileStore::new(root)?))
+    fn file(root: &Dir, service: &str) -> Result<Arc<Self>, KeyringError> {
+        let store = crate::file_store::FileStore::new(root, service)?;
+        Self::shared(Arc::new(store))
     }
 
     #[cfg(target_os = "linux")]
     fn automatic(
         root: &Dir,
+        service: &str,
         native: impl FnOnce() -> Result<Arc<Self>, KeyringError>,
     ) -> Result<Arc<Self>, KeyringError> {
         // Retain the file identity if a Secret Service later becomes available.
         // Invalid or inaccessible file storage must not select a new identity.
         match root.symlink_metadata(crate::file_store::DIRECTORY) {
-            Ok(_) => return Self::file(root),
+            Ok(_) => return Self::file(root, service),
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {},
             Err(error) => return Err(error.into()),
         }
 
         match native() {
-            Err(error) if secret_service_absent(&error) => Self::file(root),
+            Err(error) if secret_service_absent(&error) => Self::file(root, service),
             other => other,
         }
     }
@@ -98,15 +101,22 @@ impl Store {
         Ok(store)
     }
 
-    pub(crate) fn entry(&self, user: &str) -> keyring_core::Result<Entry> {
-        self.backend.build(crate::KEYRING_SERVICE, user, None)
+    // Handles of different services may share a backend, so each names its own.
+    pub(crate) fn entry(&self, service: &str, user: &str) -> keyring_core::Result<Entry> {
+        self.backend.build(service, user, None)
     }
 
     // A named secret has a service of its own, so it shares the user's account
-    // with the secret key yet can never be taken for it. Names contain no `/`.
-    pub(crate) fn secret_entry(&self, user: &str, name: &str) -> keyring_core::Result<Entry> {
-        let service = alloc::format!("{}/{name}", crate::KEYRING_SERVICE);
-        self.backend.build(&service, user, None)
+    // with the secret key yet can never be taken for it. Neither a keyring's
+    // service nor a name contains `/`.
+    pub(crate) fn secret_entry(
+        &self,
+        service: &str,
+        user: &str,
+        name: &str,
+    ) -> keyring_core::Result<Entry> {
+        self.backend
+            .build(&alloc::format!("{service}/{name}"), user, None)
     }
 
     pub(crate) fn secret_key(&self, stored: &[u8]) -> Result<SecretKey, KeyringError> {
@@ -222,6 +232,14 @@ mod tests {
     use core::sync::atomic::{AtomicUsize, Ordering};
 
     #[cfg(target_os = "linux")]
+    fn automatic(
+        root: &Dir,
+        native: impl FnOnce() -> Result<Arc<Store>, KeyringError>,
+    ) -> Result<Arc<Store>, KeyringError> {
+        Store::automatic(root, crate::KEYRING_SERVICE, native)
+    }
+
+    #[cfg(target_os = "linux")]
     #[test]
     fn automatically_falls_back_without_a_secret_service() {
         use alloc::boxed::Box;
@@ -241,13 +259,13 @@ mod tests {
                 .into(),
             )
         };
-        let store = Store::automatic(&root, unavailable).unwrap();
+        let store = automatic(&root, unavailable).unwrap();
         assert!(store.backend.as_any().is::<crate::file_store::FileStore>());
         assert!(path.path().join(".keyring").is_dir());
         drop(store);
 
         // A Secret Service appearing later must not switch an existing identity.
-        let reopened = Store::automatic(&root, || panic!("file store already selected")).unwrap();
+        let reopened = automatic(&root, || panic!("file store already selected")).unwrap();
         assert!(
             reopened
                 .backend
@@ -268,20 +286,23 @@ mod tests {
         )
         .unwrap();
         let native = Store::shared(keyring_core::mock::Store::new().unwrap()).unwrap();
-        let selected = Store::automatic(&root, || Ok(native.clone())).unwrap();
+        let selected = automatic(&root, || Ok(native.clone())).unwrap();
         assert!(Arc::ptr_eq(&selected, &native));
         assert!(matches!(
-            selected.entry("default").unwrap().get_secret(),
+            selected
+                .entry(crate::KEYRING_SERVICE, "default")
+                .unwrap()
+                .get_secret(),
             Err(keyring_core::Error::NoEntry)
         ));
 
         assert!(matches!(
-            Store::automatic(&root, || Err(KeyringError::LockPoisoned)),
+            automatic(&root, || Err(KeyringError::LockPoisoned)),
             Err(KeyringError::LockPoisoned)
         ));
         let denied = std::io::Error::from(std::io::ErrorKind::PermissionDenied);
         assert!(matches!(
-            Store::automatic(&root, || Err(keyring_core::Error::PlatformFailure(
+            automatic(&root, || Err(keyring_core::Error::PlatformFailure(
                 Box::new(secret_service::Error::Zbus(zbus::Error::InputOutput(
                     Arc::new(denied)
                 )))
@@ -292,7 +313,7 @@ mod tests {
             ))
         ));
         assert!(matches!(
-            Store::automatic(&root, || Err(keyring_core::Error::Invalid(
+            automatic(&root, || Err(keyring_core::Error::Invalid(
                 "test".into(),
                 "invalid configuration".into(),
             )
@@ -316,7 +337,7 @@ mod tests {
         .unwrap();
         root.write(".keyring", b"untouched").unwrap();
         assert!(matches!(
-            Store::automatic(&root, || panic!("must not fall back to native")),
+            automatic(&root, || panic!("must not fall back to native")),
             Err(KeyringError::IoError(_))
         ));
         assert_eq!(root.read(".keyring").unwrap(), b"untouched");

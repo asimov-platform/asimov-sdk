@@ -30,6 +30,11 @@
 //! secrets are separate; initializing an empty backend creates a new identity.
 //! Automatic fallback only handles an unavailable Secret Service on opening;
 //! subsequent secret-read, corruption, and write errors are returned as errors.
+//!
+//! An application that embeds ASIMOV opens its keyring with
+//! `Keyring::builder`, which takes another state directory in place of
+//! `$HOME/.asimov` and another service in place of `sh.asimov`. It needs the
+//! `builder` feature, which is enabled by default.
 
 #![no_std]
 #![forbid(unsafe_code)]

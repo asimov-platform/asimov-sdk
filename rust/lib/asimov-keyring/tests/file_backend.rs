@@ -30,6 +30,19 @@ fn child(home: &Path, output: &Path, backend: Option<&str>) -> Command {
     command
 }
 
+// An embedding application: a state directory and service of its own.
+#[cfg(feature = "builder")]
+fn builder_child(user: &str) {
+    let directory = std::env::var_os("ASIMOV_KEYRING_TEST_DIRECTORY").unwrap();
+    let mut keyring = Keyring::builder()
+        .directory(directory)
+        .service("com.example")
+        .build()
+        .unwrap();
+    keyring.set_secret(user, "token", "hunter2").unwrap();
+    keyring.ensure_public_key(user).unwrap();
+}
+
 #[test]
 fn file_backend_child() {
     let Ok(mode) = std::env::var("ASIMOV_KEYRING_TEST_MODE") else {
@@ -47,6 +60,11 @@ fn file_backend_child() {
                 assert!(keyring.delete_secret(&user, "token").unwrap());
             },
         }
+        return;
+    }
+    if mode == "builder" {
+        #[cfg(feature = "builder")]
+        builder_child(&user);
         return;
     }
     if mode == "public" {
@@ -120,6 +138,32 @@ fn named_secrets_persist_across_processes_without_an_identity() {
     }
     assert!(!secrets.join("secret").exists());
     assert!(!home.path().join(".asimov/keyring").join(user).exists());
+}
+
+#[cfg(feature = "builder")]
+#[test]
+fn builder_keeps_keys_and_secrets_in_the_given_directory() {
+    let home = tempfile::tempdir().unwrap();
+    let state = tempfile::tempdir().unwrap();
+    let directory = state.path().join("nested/state");
+    let user = whoami::username().unwrap_or_else(|_| "default".into());
+    let output = child(home.path(), &home.path().join("unused"), Some("file"))
+        .env("ASIMOV_KEYRING_TEST_MODE", "builder")
+        .env("ASIMOV_KEYRING_TEST_DIRECTORY", &directory)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}\n{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(directory.join("keyring").join(&user).is_file());
+    let secrets = directory.join(".keyring").join(&user);
+    assert_eq!(fs::read(secrets.join("secret")).unwrap().len(), 32);
+    assert_eq!(fs::read(secrets.join("secrets/token")).unwrap(), b"hunter2");
+    // The home state directory is not so much as created.
+    assert!(!home.path().join(".asimov").exists());
 }
 
 #[test]
