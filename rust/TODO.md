@@ -319,6 +319,10 @@ Unless marked reproduced, implementation findings are based on source review.
   and HTTP-to-HTTPS redirects still connect (reproduced with local listeners).
   Run `cargo test -p asimov-module-kit --test git_redirects -- --include-ignored`
   to exercise both ignored origin-boundary regressions and the host control.
+  The probes are not built for Windows, where libgit2 uses WinHTTP instead
+  (`transports/winhttp.c`): it applies only `https://` locations, with the
+  same host check, and replays a plain-HTTP redirect at the original origin.
+  That is read from the source; the Windows boundary has not been exercised.
   Revisit when `git2` exposes a safe per-remote transport factory, using
   `git_remote_callbacks.transport` and the existing `Transport::smart` API.
   Its current `transport::register` is unsafe and process-global. Then supply

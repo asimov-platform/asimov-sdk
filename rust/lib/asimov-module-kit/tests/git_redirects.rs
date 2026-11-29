@@ -5,8 +5,12 @@
 //! Run the ignored probes when evaluating a libgit2 upgrade. A fixed proxy
 //! selected for one origin is unsafe until both probes pass, or a per-request
 //! transport hook lets the SDK resolve each destination independently.
+//!
+//! Not built for Windows, where libgit2 uses WinHTTP instead of its embedded
+//! transport: that replays a plain-HTTP redirect at the original origin, up to
+//! a fixed cap, rather than failing the clone as these probes expect.
 
-#![cfg(feature = "module")]
+#![cfg(all(feature = "module", not(windows)))]
 #![forbid(unsafe_code)]
 
 extern crate alloc;
