@@ -19,6 +19,9 @@ pub enum PublicKeyEncoding {
     #[cfg(feature = "hex")]
     Hex,
 
+    /// An IRI: `asimov://` followed by the key in Base58.
+    Iri,
+
     Jwk,
 
     Near,
@@ -42,6 +45,7 @@ impl TryFrom<PublicKeyEncoding> for data_encoding::Encoding {
             PublicKeyEncoding::Base64 => data_encoding::BASE64,
             PublicKeyEncoding::Base64Url => data_encoding::BASE64URL_NOPAD,
             PublicKeyEncoding::Hex => data_encoding::HEXLOWER,
+            PublicKeyEncoding::Iri => return Err(()),
             PublicKeyEncoding::Jwk => return Err(()),
             PublicKeyEncoding::Near => return Err(()),
             PublicKeyEncoding::OpenSsh => return Err(()),

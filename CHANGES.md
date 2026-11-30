@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 ### Added
+- asimov-id: `PublicKey::to_iri` and `PublicKeyEncoding::Iri` give a key's
+  IRI, `asimov://` followed by the key in Base58, to name it in RDF
 - asimov-keyring: `Keyring::set_secret`, `get_secret`, and `delete_secret`
   keep named text secrets, such as passwords, beside a user's keys
 - asimov-keyring: `Keyring::has_secret` tells whether a user has a named

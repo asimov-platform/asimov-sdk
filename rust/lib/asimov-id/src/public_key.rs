@@ -2,7 +2,9 @@
 
 //! ASIMOV public keys.
 
-use crate::{KeyError, PUBLIC_KEY_LEN, PUBLIC_KEY_PREFIX, PublicKeyEncoding};
+use crate::{
+    KeyError, PUBLIC_KEY_IRI_PREFIX, PUBLIC_KEY_LEN, PUBLIC_KEY_PREFIX, PublicKeyEncoding,
+};
 use alloc::{
     string::{String, ToString},
     vec::Vec,
@@ -27,11 +29,19 @@ impl PublicKey {
         self.0
     }
 
+    /// The key's IRI, which names it as a resource, as in RDF: `asimov://`
+    /// followed by the key in Base58, without the prefix of its text form.
+    pub fn to_iri(&self) -> String {
+        let base58 = bs58::encode(self.0).into_string();
+        alloc::format!("{PUBLIC_KEY_IRI_PREFIX}{base58}")
+    }
+
     pub fn encode(&self, encoding: PublicKeyEncoding) -> Option<String> {
         use PublicKeyEncoding::*;
         Some(match encoding {
             Asimov => self.to_string(),
             Base58 => bs58::encode(self.0).into_string(),
+            Iri => self.to_iri(),
             Near => {
                 alloc::format!("ed25519:{}", bs58::encode(self.0).into_string())
             },

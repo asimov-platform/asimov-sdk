@@ -59,6 +59,20 @@ mod tests {
         assert_eq!(pk.as_bytes(), expected.as_slice());
     }
 
+    #[test]
+    fn public_key_iri() {
+        use alloc::string::ToString;
+        let pk = PublicKey::ZERO;
+        let iri = "asimov://11111111111111111111111111111111";
+        assert_eq!(pk.to_iri(), iri);
+        assert_eq!(pk.encode(PublicKeyEncoding::Iri).as_deref(), Some(iri));
+        // The IRI holds the key as its text form does, without the glyph.
+        let pk = PublicKey::from([7u8; 32]);
+        let text = pk.to_string();
+        let base58 = text.strip_prefix(PUBLIC_KEY_PREFIX).unwrap();
+        assert_eq!(pk.to_iri(), alloc::format!("asimov://{base58}"));
+    }
+
     // Negative tests for handles
 
     #[test]
