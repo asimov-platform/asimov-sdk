@@ -30,13 +30,15 @@ fn child(home: &Path, output: &Path, backend: Option<&str>) -> Command {
     command
 }
 
-// An embedding application: a state directory and service of its own.
+// An embedding application: a state directory and service of its own, and
+// perhaps a backend.
 #[cfg(feature = "builder")]
-fn builder_child(user: &str) {
+fn builder_child(user: &str, backend: Option<asimov_keyring::KeyringBackend>) {
     let directory = std::env::var_os("ASIMOV_KEYRING_TEST_DIRECTORY").unwrap();
     let mut keyring = Keyring::builder()
         .directory(directory)
         .service("com.example")
+        .maybe_backend(backend)
         .build()
         .unwrap();
     keyring.set_secret(user, "token", "hunter2").unwrap();
@@ -64,7 +66,12 @@ fn file_backend_child() {
     }
     if mode == "builder" {
         #[cfg(feature = "builder")]
-        builder_child(&user);
+        builder_child(&user, None);
+        return;
+    }
+    if mode == "builder-file" {
+        #[cfg(feature = "builder")]
+        builder_child(&user, Some(asimov_keyring::KeyringBackend::File));
         return;
     }
     if mode == "public" {
@@ -164,6 +171,29 @@ fn builder_keeps_keys_and_secrets_in_the_given_directory() {
     assert_eq!(fs::read(secrets.join("secrets/token")).unwrap(), b"hunter2");
     // The home state directory is not so much as created.
     assert!(!home.path().join(".asimov").exists());
+}
+
+#[cfg(feature = "builder")]
+#[test]
+fn builder_backend_is_used_whatever_the_environment_says() {
+    let home = tempfile::tempdir().unwrap();
+    let state = tempfile::tempdir().unwrap();
+    let directory = state.path().join("state");
+    let user = whoami::username().unwrap_or_else(|_| "default".into());
+    // A keyring that consulted this would fail at its first secret.
+    let output = child(home.path(), &home.path().join("unused"), Some("typo"))
+        .env("ASIMOV_KEYRING_TEST_MODE", "builder-file")
+        .env("ASIMOV_KEYRING_TEST_DIRECTORY", &directory)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}\n{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let secrets = directory.join(".keyring").join(&user);
+    assert_eq!(fs::read(secrets.join("secrets/token")).unwrap(), b"hunter2");
 }
 
 #[test]

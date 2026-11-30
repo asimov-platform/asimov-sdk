@@ -1,6 +1,6 @@
 // This is free and unencumbered software released into the public domain.
 
-use crate::KeyringError;
+use crate::{KeyringBackend, KeyringError};
 use alloc::{
     collections::BTreeMap,
     string::{String, ToString},
@@ -20,21 +20,37 @@ pub(crate) struct Store {
 }
 
 impl Store {
-    // The service is that of the keyring, which a file store is bound to.
-    pub(crate) fn configured(_root: &Dir, _service: &str) -> Result<Arc<Self>, KeyringError> {
-        match std::env::var_os("ASIMOV_KEYRING_BACKEND").as_deref() {
-            #[cfg(target_os = "linux")]
-            None => Self::automatic(_root, _service, Self::platform),
-            #[cfg(not(target_os = "linux"))]
-            None => Self::platform(),
-            Some(value) if value == "native" => Self::platform(),
+    // The service is that of the keyring, which a file store is bound to. A
+    // backend that the caller chose is used as it is: the environment is not
+    // consulted, so that it cannot move secrets into files, for one.
+    pub(crate) fn configured(
+        root: &Dir,
+        service: &str,
+        backend: Option<KeyringBackend>,
+    ) -> Result<Arc<Self>, KeyringError> {
+        let backend = match backend {
+            Some(backend) => Some(backend),
+            None => configured_backend()?,
+        };
+        Self::select(root, service, backend, Self::platform)
+    }
+
+    // Without a backend chosen, Linux falls back to files where it has no
+    // Secret Service. A chosen backend never falls back.
+    fn select(
+        _root: &Dir,
+        _service: &str,
+        backend: Option<KeyringBackend>,
+        native: impl FnOnce() -> Result<Arc<Self>, KeyringError>,
+    ) -> Result<Arc<Self>, KeyringError> {
+        match backend {
+            Some(KeyringBackend::Native) => native(),
             #[cfg(unix)]
-            Some(value) if value == "file" => Self::file(_root, _service),
-            _ => Err(keyring_core::Error::Invalid(
-                "ASIMOV_KEYRING_BACKEND".into(),
-                "expected native, or file on Unix".into(),
-            )
-            .into()),
+            Some(KeyringBackend::File) => Self::file(_root, _service),
+            #[cfg(target_os = "linux")]
+            None => Self::automatic(_root, _service, native),
+            #[cfg(not(target_os = "linux"))]
+            None => native(),
         }
     }
 
@@ -191,6 +207,21 @@ impl Store {
     }
 }
 
+// The backend that `ASIMOV_KEYRING_BACKEND` names, if it is set.
+fn configured_backend() -> Result<Option<KeyringBackend>, KeyringError> {
+    match std::env::var_os("ASIMOV_KEYRING_BACKEND").as_deref() {
+        None => Ok(None),
+        Some(value) if value == "native" => Ok(Some(KeyringBackend::Native)),
+        #[cfg(unix)]
+        Some(value) if value == "file" => Ok(Some(KeyringBackend::File)),
+        _ => Err(keyring_core::Error::Invalid(
+            "ASIMOV_KEYRING_BACKEND".into(),
+            "expected native, or file on Unix".into(),
+        )
+        .into()),
+    }
+}
+
 // Only a missing session bus or Secret Service means no identity can be stored
 // there. Other failures, such as denied access or a service restarting, may hide
 // an existing identity, so they must not select the file store.
@@ -341,6 +372,90 @@ mod tests {
             Err(KeyringError::IoError(_))
         ));
         assert_eq!(root.read(".keyring").unwrap(), b"untouched");
+    }
+
+    fn temporary_root() -> (tempfile::TempDir, Dir) {
+        let path = tempfile::tempdir().unwrap();
+        let root = Dir::open_ambient_dir(
+            path.path(),
+            asimov_core::crates::cap_std::ambient_authority(),
+        )
+        .unwrap();
+        (path, root)
+    }
+
+    #[test]
+    fn a_chosen_native_backend_is_used_even_beside_file_storage() {
+        let (path, root) = temporary_root();
+        // Automatic selection on Linux would reuse this file store.
+        #[cfg(unix)]
+        root.create_dir(".keyring").unwrap();
+        let native = Store::shared(keyring_core::mock::Store::new().unwrap()).unwrap();
+        let selected = Store::select(
+            &root,
+            crate::KEYRING_SERVICE,
+            Some(KeyringBackend::Native),
+            || Ok(native.clone()),
+        )
+        .unwrap();
+        assert!(Arc::ptr_eq(&selected, &native));
+        #[cfg(unix)]
+        assert_eq!(
+            std::fs::read_dir(path.path().join(".keyring"))
+                .unwrap()
+                .count(),
+            0
+        );
+        drop(path);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_chosen_file_backend_is_used_even_beside_a_native_one() {
+        let (path, root) = temporary_root();
+        let selected = Store::select(
+            &root,
+            crate::KEYRING_SERVICE,
+            Some(KeyringBackend::File),
+            || panic!("the native backend was not chosen"),
+        )
+        .unwrap();
+        assert!(
+            selected
+                .backend
+                .as_any()
+                .is::<crate::file_store::FileStore>()
+        );
+        assert!(path.path().join(".keyring").is_dir());
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_chosen_native_backend_never_falls_back_to_files() {
+        use alloc::boxed::Box;
+
+        let (path, root) = temporary_root();
+        let unavailable = || {
+            let missing = std::io::Error::from(std::io::ErrorKind::NotFound);
+            Err(
+                keyring_core::Error::PlatformFailure(Box::new(secret_service::Error::Zbus(
+                    zbus::Error::InputOutput(Arc::new(missing)),
+                )))
+                .into(),
+            )
+        };
+        assert!(matches!(
+            Store::select(
+                &root,
+                crate::KEYRING_SERVICE,
+                Some(KeyringBackend::Native),
+                unavailable,
+            ),
+            Err(KeyringError::KeyringError(
+                keyring_core::Error::PlatformFailure(_)
+            ))
+        ));
+        assert!(!path.path().join(".keyring").exists());
     }
 
     #[test]

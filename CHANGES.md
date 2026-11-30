@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - asimov-keyring: `Keyring::builder` opens a keyring with a state directory,
   service, or backend store of the caller's choosing, under the new `builder`
   feature, which is enabled by default
+- asimov-keyring: `Keyring::builder` takes a `KeyringBackend`, which
+  `ASIMOV_KEYRING_BACKEND` does not override and which never falls back to
+  another, so that an application can keep its secrets out of files
 
 ## 25.9.1 - 2026-11-16
 ### Added

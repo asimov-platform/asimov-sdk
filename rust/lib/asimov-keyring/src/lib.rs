@@ -33,8 +33,10 @@
 //!
 //! An application that embeds ASIMOV opens its keyring with
 //! `Keyring::builder`, which takes another state directory in place of
-//! `$HOME/.asimov` and another service in place of `sh.asimov`. It needs the
-//! `builder` feature, which is enabled by default.
+//! `$HOME/.asimov` and another service in place of `sh.asimov`. It may also
+//! choose the backend, as a `KeyringBackend`, which the environment then
+//! does not override. It needs the `builder` feature, which is enabled by
+//! default.
 
 #![no_std]
 #![forbid(unsafe_code)]
@@ -49,6 +51,11 @@ extern crate std;
 mod keyring;
 #[cfg(feature = "std")]
 pub use keyring::*;
+
+#[cfg(feature = "std")]
+mod keyring_backend;
+#[cfg(feature = "std")]
+pub use keyring_backend::*;
 
 #[cfg(feature = "std")]
 mod store;

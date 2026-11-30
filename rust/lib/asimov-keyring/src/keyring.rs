@@ -2,7 +2,7 @@
 
 #![cfg(feature = "std")]
 
-use super::{KeyringError, store::Store};
+use super::{KeyringBackend, KeyringError, store::Store};
 use alloc::{
     string::{String, ToString},
     sync::Arc,
@@ -29,7 +29,7 @@ pub const KEYRING_SERVICE: &str = "sh.asimov";
 /// [`KEYRING_SERVICE`] by default, and a user name. Public keys are stored as
 /// text in the `keyring` subdirectory of the state directory, which is the
 /// ASIMOV home state directory by default. With the `builder` feature,
-/// `Keyring::builder` sets either.
+/// `Keyring::builder` sets either, and may choose the backend.
 /// User names must be portable, single filename components; invalid
 /// names return [`KeyringError::InvalidUser`] before any backend or file access.
 /// Reads cannot follow symlinks outside the opened cache directory, and atomic
@@ -62,7 +62,8 @@ pub struct Keyring {
 }
 
 enum StoreState {
-    Unopened(Dir),
+    // The state directory, and the backend chosen, if any.
+    Unopened(Dir, Option<KeyringBackend>),
     Open(Arc<Store>),
 }
 
@@ -77,10 +78,11 @@ impl Keyring {
     /// its keys and secrets apart from the user's own ASIMOV installation:
     ///
     /// ```no_run
-    /// # use asimov_keyring::Keyring;
+    /// # use asimov_keyring::{Keyring, KeyringBackend};
     /// let keyring = Keyring::builder()
     ///     .directory("/var/lib/example")
     ///     .service("com.example")
+    ///     .backend(KeyringBackend::Native)
     ///     .build()?;
     /// # Ok::<(), asimov_keyring::KeyringError>(())
     /// ```
@@ -110,12 +112,18 @@ impl Keyring {
         /// Defaults to [`KEYRING_SERVICE`].
         #[builder(into)]
         service: Option<String>,
+        /// The kind of backend that holds the secrets. A backend chosen here
+        /// is used whatever `ASIMOV_KEYRING_BACKEND` says, and never falls
+        /// back to another. Defaults to the one that the environment names,
+        /// or that is selected as [`Self::open`] describes. Not consulted if
+        /// a `store` is given.
+        backend: Option<KeyringBackend>,
         /// The backend that holds the secrets, shared and kept alive as
         /// [`Self::with_store`] describes. Defaults to the platform's,
         /// selected as [`Self::open`] describes.
         store: Option<Arc<keyring_core::CredentialStore>>,
     ) -> Result<Self, KeyringError> {
-        Self::open_with(directory, service, store)
+        Self::open_with(directory, service, backend, store)
     }
 }
 
@@ -153,7 +161,7 @@ impl Keyring {
     /// explicitly; `native` forces the platform backend without fallback.
     /// See the [crate documentation](crate) for storage and deployment.
     /// With the `builder` feature, `Keyring::builder` opens a keyring
-    /// elsewhere, or with another service.
+    /// elsewhere, with another service, or with a backend of its choosing.
     ///
     /// # Errors
     ///
@@ -161,13 +169,14 @@ impl Keyring {
     /// Backend configuration and access errors are deferred to secret-key
     /// operations. Unrecognized backend names never select a fallback store.
     pub fn open() -> Result<Self, KeyringError> {
-        Self::open_with(None, None, None)
+        Self::open_with(None, None, None, None)
     }
 
     // Opens a keyring, taking the default for each option that is `None`.
     fn open_with(
         directory: Option<PathBuf>,
         service: Option<String>,
+        backend: Option<KeyringBackend>,
         store: Option<Arc<keyring_core::CredentialStore>>,
     ) -> Result<Self, KeyringError> {
         let service = service.as_deref().unwrap_or(KEYRING_SERVICE);
@@ -184,7 +193,7 @@ impl Keyring {
         let directory = Arc::new(root.open_dir("keyring")?);
         let store = match store {
             Some(backend) => StoreState::Open(Store::shared(backend)?),
-            None => StoreState::Unopened(root),
+            None => StoreState::Unopened(root, backend),
         };
         Ok(Self {
             #[cfg(test)]
@@ -228,7 +237,9 @@ impl Keyring {
         let mut state = self.store.lock().map_err(|_| KeyringError::LockPoisoned)?;
         let store = match &*state {
             StoreState::Open(store) => return Ok(store.clone()),
-            StoreState::Unopened(root) => Store::configured(root, &self.service)?,
+            StoreState::Unopened(root, backend) => {
+                Store::configured(root, &self.service, *backend)?
+            },
         };
         *state = StoreState::Open(store.clone());
         Ok(store)
