@@ -48,7 +48,8 @@ pub const KEYRING_SERVICE: &str = "sh.asimov";
 /// The same backend also holds named secrets: text such as passwords and
 /// tokens, kept beside a user's secret key under a name of the caller's
 /// choosing. See [`Self::set_secret`]. They have no public part and no cache
-/// file, and never affect the user's keys.
+/// file, and never affect the user's keys. [`Self::has_secret`] tells whether
+/// one exists without reading it.
 ///
 /// Available with the `std` feature.
 #[derive(Clone)]
@@ -470,6 +471,22 @@ impl Keyring {
         }
     }
 
+    /// Returns whether a user has a named secret, without reading it.
+    ///
+    /// The secret is never returned, and on the macOS keychain not even read:
+    /// that keychain may ask the user for leave before it releases a secret,
+    /// but not before it says that it holds one. A secret that is not text
+    /// counts as one, though [`Self::get_secret`] reports it as corrupt.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`KeyringError::InvalidUser`] or [`KeyringError::InvalidName`]
+    /// before any backend access, or an error if the backend cannot be asked.
+    pub fn has_secret(&self, user: &str, name: &str) -> Result<bool, KeyringError> {
+        validate_secret(user, name)?;
+        Ok(self.store()?.has_secret(&self.service, user, name)?)
+    }
+
     /// Stores a named secret for a user, replacing any that has the name.
     ///
     /// A secret is text, such as a password or a token. It is stored as the
@@ -512,10 +529,16 @@ impl Keyring {
     // Each operation on a named secret is one backend call, which the backend
     // makes atomic, so they take none of the locks that key pairs need.
     fn secret_entry(&self, user: &str, name: &str) -> Result<keyring_core::Entry, KeyringError> {
-        asimov_core::validate_filename_component(user)?;
-        asimov_core::validate_filename_component(name).map_err(KeyringError::InvalidName)?;
+        validate_secret(user, name)?;
         Ok(self.store()?.secret_entry(&self.service, user, name)?)
     }
+}
+
+// The user is checked first, and reported as such.
+fn validate_secret(user: &str, name: &str) -> Result<(), KeyringError> {
+    asimov_core::validate_filename_component(user)?;
+    asimov_core::validate_filename_component(name).map_err(KeyringError::InvalidName)?;
+    Ok(())
 }
 
 #[cfg(test)]
@@ -1230,6 +1253,80 @@ mod tests {
     }
 
     #[test]
+    fn named_secrets_are_found_without_being_read() {
+        with_keyring(|keyring| {
+            assert!(!keyring.has_secret("alice", "vault").unwrap());
+            keyring.set_secret("alice", "vault", "hunter2").unwrap();
+            assert!(keyring.has_secret("alice", "vault").unwrap());
+            // Only that secret, of that user, is found.
+            assert!(!keyring.has_secret("alice", "token").unwrap());
+            assert!(!keyring.has_secret("bob", "vault").unwrap());
+            // Nor is a user's key a secret of any name.
+            keyring.ensure_secret_key("carol").unwrap();
+            assert!(!keyring.has_secret("carol", "secret").unwrap());
+            assert!(!keyring.has_secret("carol", "carol").unwrap());
+
+            // A secret that is not text is found all the same.
+            let entry = keyring
+                .store()
+                .unwrap()
+                .secret_entry(KEYRING_SERVICE, "bob", "vault")
+                .unwrap();
+            entry.set_secret(&[0xff, 0xfe]).unwrap();
+            assert!(keyring.has_secret("bob", "vault").unwrap());
+            assert!(matches!(
+                keyring.get_secret("bob", "vault"),
+                Err(KeyringError::CorruptNamedSecret)
+            ));
+
+            assert!(keyring.delete_secret("alice", "vault").unwrap());
+            assert!(!keyring.has_secret("alice", "vault").unwrap());
+        });
+    }
+
+    #[cfg(all(unix, feature = "builder"))]
+    #[test]
+    fn named_secrets_in_files_are_found_without_being_read() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut keyring = Keyring::builder()
+            .directory(directory.path())
+            .backend(KeyringBackend::File)
+            .build()
+            .unwrap();
+        assert!(!keyring.has_secret("alice", "vault").unwrap());
+        keyring.set_secret("alice", "vault", "hunter2").unwrap();
+        assert!(keyring.has_secret("alice", "vault").unwrap());
+        assert!(!keyring.has_secret("alice", "token").unwrap());
+        assert!(keyring.delete_secret("alice", "vault").unwrap());
+        assert!(!keyring.has_secret("alice", "vault").unwrap());
+    }
+
+    // This one goes to the real keychain of whoever runs it: it adds an item
+    // there, finds it, and deletes it. Run it on purpose, by name.
+    #[cfg(all(target_vendor = "apple", feature = "builder"))]
+    #[test]
+    #[ignore = "changes the real keychain"]
+    fn named_secrets_in_the_keychain_are_found_without_being_read() {
+        let directory = tempfile::tempdir().unwrap();
+        let service = alloc::format!("sh.asimov.test.{}", std::process::id());
+        let mut keyring = Keyring::builder()
+            .directory(directory.path())
+            .service(service)
+            .backend(KeyringBackend::Native)
+            .build()
+            .unwrap();
+        assert!(!keyring.has_secret("alice", "vault").unwrap());
+        keyring.set_secret("alice", "vault", "hunter2").unwrap();
+        let found = keyring.has_secret("alice", "vault");
+        let others = keyring.has_secret("alice", "token");
+        let deleted = keyring.delete_secret("alice", "vault");
+        assert!(found.unwrap());
+        assert!(!others.unwrap());
+        assert!(deleted.unwrap());
+        assert!(!keyring.has_secret("alice", "vault").unwrap());
+    }
+
+    #[test]
     fn named_secrets_that_are_not_text_are_reported_without_their_contents() {
         with_keyring(|keyring| {
             let entry = keyring
@@ -1278,6 +1375,8 @@ mod tests {
             mock.set_error(denied());
             assert!(failed(keyring.get_secret("alice", "vault").map(|_| ())));
             mock.set_error(denied());
+            assert!(failed(keyring.has_secret("alice", "vault").map(|_| ())));
+            mock.set_error(denied());
             assert!(failed(keyring.set_secret("alice", "vault", "changed")));
             mock.set_error(denied());
             assert!(failed(keyring.delete_secret("alice", "vault").map(|_| ())));
@@ -1324,6 +1423,13 @@ mod tests {
                     ),
                     "{invalid:?}"
                 );
+                assert!(
+                    matches!(
+                        keyring.has_secret("alice", invalid),
+                        Err(KeyringError::InvalidName(_))
+                    ),
+                    "{invalid:?}"
+                );
                 // The user is checked first, and reported as such.
                 assert!(
                     matches!(
@@ -1342,6 +1448,13 @@ mod tests {
                 assert!(
                     matches!(
                         keyring.delete_secret(invalid, "vault"),
+                        Err(KeyringError::InvalidUser(_))
+                    ),
+                    "{invalid:?}"
+                );
+                assert!(
+                    matches!(
+                        keyring.has_secret(invalid, "vault"),
                         Err(KeyringError::InvalidUser(_))
                     ),
                     "{invalid:?}"

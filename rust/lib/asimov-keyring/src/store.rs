@@ -132,7 +132,34 @@ impl Store {
         name: &str,
     ) -> keyring_core::Result<Entry> {
         self.backend
-            .build(&alloc::format!("{service}/{name}"), user, None)
+            .build(&secret_service(service, name), user, None)
+    }
+
+    // Finding a credential reads its secret only on the macOS keychain, which
+    // may ask the user for leave to release it. Its attributes need no leave,
+    // so they are searched for instead.
+    pub(crate) fn has_secret(
+        &self,
+        service: &str,
+        user: &str,
+        name: &str,
+    ) -> keyring_core::Result<bool> {
+        let service = secret_service(service, name);
+        #[cfg(target_vendor = "apple")]
+        if self
+            .backend
+            .as_any()
+            .is::<apple_native_keyring_store::keychain::Store>()
+        {
+            let spec =
+                std::collections::HashMap::from([("service", service.as_str()), ("user", user)]);
+            return Ok(!self.backend.search(&spec)?.is_empty());
+        }
+        match self.backend.build(&service, user, None)?.get_credential() {
+            Ok(_) => Ok(true),
+            Err(keyring_core::Error::NoEntry) => Ok(false),
+            Err(error) => Err(error),
+        }
     }
 
     pub(crate) fn secret_key(&self, stored: &[u8]) -> Result<SecretKey, KeyringError> {
@@ -205,6 +232,11 @@ impl Store {
         users.insert(user.to_string(), Arc::downgrade(&lock));
         Ok(lock)
     }
+}
+
+// The service of a named secret's entry.
+fn secret_service(service: &str, name: &str) -> String {
+    alloc::format!("{service}/{name}")
 }
 
 // The backend that `ASIMOV_KEYRING_BACKEND` names, if it is set.

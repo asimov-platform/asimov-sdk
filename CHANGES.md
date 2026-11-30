@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - asimov-keyring: `Keyring::set_secret`, `get_secret`, and `delete_secret`
   keep named text secrets, such as passwords, beside a user's keys
+- asimov-keyring: `Keyring::has_secret` tells whether a user has a named
+  secret without reading it, so that the macOS keychain does not ask to
+  release it
 - asimov-keyring: `Keyring::builder` opens a keyring with a state directory,
   service, or backend store of the caller's choosing, under the new `builder`
   feature, which is enabled by default
