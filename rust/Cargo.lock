@@ -1506,7 +1506,7 @@ dependencies = [
  "csv-async",
  "fastrand",
  "futures-lite",
- "heapless 0.9.3",
+ "heapless 0.9.4",
  "iroh",
  "iroh-dns",
  "iroh-gossip",
@@ -3724,7 +3724,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c54e03a951783e8b327515db3f2a2fd0e3bed362a96b066f341ce66ed49b4ead"
 dependencies = [
  "data-encoding",
- "syn 3.0.9",
+ "syn 1.0.109",
 ]
 
 [[package]]
@@ -5426,9 +5426,9 @@ dependencies = [
 
 [[package]]
 name = "heapless"
-version = "0.9.3"
+version = "0.9.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "25ba4bd83f9415b58b4ed8dc5714c76e626a105be4646c02630ad730ad3b5aa4"
+checksum = "411fdef4df93751117bd9ef8caa0e7f99c65dafec5bd84313eb8e2fdd75e32f2"
 dependencies = [
  "hash32 0.3.1",
  "serde_core",
@@ -9340,7 +9340,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f33ad75fc1f74e6748452a67cee669f1404a7fdb2eebf0f8328fc8e773e1bb88"
 dependencies = [
  "blake3",
- "heapless 0.9.3",
+ "heapless 0.9.4",
  "rdf-model",
  "serde",
  "serde_json",
@@ -12977,7 +12977,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5809c7da2bad0eaddc41ebbbdb0ff9a91f1d53f08dd643de095463b028357a58"
 dependencies = [
  "decorum",
- "heapless 0.9.3",
+ "heapless 0.9.4",
  "phf",
  "serde",
  "serde_json",
