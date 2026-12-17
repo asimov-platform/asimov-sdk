@@ -21,6 +21,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `ASIMOV_KEYRING_BACKEND` does not override and which never falls back to
   another, so that an application can keep its secrets out of files
 
+### Fixed
+- asimov-social: `YoutubeHandle` accepts combining marks, as handles in
+  scripts such as Hindi have, and compares handles ignoring case, as
+  YouTube does
+
 ## 25.9.1 - 2026-11-16
 ### Added
 - asimov-http: `OriginProxy::client_builder` for origin-scoped reqwest

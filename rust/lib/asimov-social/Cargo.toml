@@ -48,7 +48,7 @@ tiktok = []
 twitch = []
 whatsapp = ["dep:known-types-whatsapp"]
 x = ["dep:known-types-x"]
-youtube = []
+youtube = ["dep:icu_properties"]
 
 # Interoperability:
 async-graphql = [
@@ -113,6 +113,7 @@ thiserror.workspace = true
 url = { version = "2", default-features = false }
 
 # Features:
+icu_properties = { workspace = true, optional = true }
 known-types-facebook = { workspace = true, optional = true }
 known-types-github = { workspace = true, optional = true }
 known-types-gravatar = { workspace = true, optional = true }

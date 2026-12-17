@@ -1740,6 +1740,7 @@ dependencies = [
  "async-graphql",
  "clap",
  "derive_more",
+ "icu_properties",
  "known-types",
  "known-types-facebook",
  "known-types-github",

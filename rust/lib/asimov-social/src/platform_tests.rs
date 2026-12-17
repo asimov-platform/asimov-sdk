@@ -304,6 +304,43 @@ fn unicode_handles_round_trip_through_urls() {
     assert_eq!(url.parse::<SocialHandle>().unwrap(), handle);
 }
 
+#[cfg(feature = "youtube")]
+#[test]
+fn youtube_handles_take_marks_and_ignore_case() {
+    for valid in [
+        "गरमकहानीHindi",
+        "X\u{308}\u{307}\u{303}",
+        "中",
+        "a.b",
+        "a·b",
+        "a_-b",
+        "2pac",
+    ] {
+        let handle = SocialHandle::youtube(valid).unwrap();
+        assert_eq!(handle.as_str(), valid);
+    }
+    for invalid in [
+        "",
+        "_a",
+        "a_",
+        "a.",
+        "\u{308}a",
+        "a b",
+        "a@b",
+        "a/b",
+        "abcdefghijklmnopqrstuvwxyz12345",
+    ] {
+        assert!(SocialHandle::youtube(invalid).is_err(), "{invalid}");
+    }
+    let mixed = SocialHandle::youtube("MrBeast").unwrap();
+    assert_eq!(mixed.as_str(), "MrBeast");
+    assert_eq!(mixed, SocialHandle::youtube("mrbeast").unwrap());
+    assert_eq!(
+        SocialHandle::youtube("Ärzte").unwrap(),
+        SocialHandle::youtube("ärzte").unwrap()
+    );
+}
+
 #[cfg(feature = "bluesky")]
 #[test]
 fn bluesky_dids_are_links_not_domain_handles() {

@@ -130,6 +130,17 @@ pub(crate) fn encoded_handle(input: &str) -> impl core::fmt::Display + '_ {
     percent_encoding::utf8_percent_encode(input, percent_encoding::CONTROLS)
 }
 
+/// Tells whether a character is a combining mark, of the Unicode general
+/// category Mark (`\p{M}`).
+#[cfg(feature = "youtube")]
+fn is_mark(c: char) -> bool {
+    use icu_properties::{
+        CodePointMapData,
+        props::{GeneralCategory, GeneralCategoryGroup},
+    };
+    GeneralCategoryGroup::Mark.contains(CodePointMapData::<GeneralCategory>::new().get(c))
+}
+
 #[cfg(any(
     feature = "bluesky",
     feature = "gitlab",
@@ -270,13 +281,39 @@ handle_type!(
 
 handle_type!(
     "youtube",
-    /// A YouTube handle without `@`. Accepts 1–30 Unicode letters/digits with
-    /// internal `_`, `-`, `.`, or `·`; language-specific length and script
-    /// restrictions are not checked.
+    /// A YouTube handle, without its `@`.
+    ///
+    /// Contains 1–30 Unicode letters, numbers, or marks, as
+    /// [`char::is_alphanumeric`] and the Mark category tell them, or `_`, `-`,
+    /// `.`, or `·`, with a letter or number first and no separator last.
+    /// YouTube takes "alphabet letters or numbers" of 75 languages, with
+    /// separators inside but not at either end. Many of those languages, such
+    /// as Hindi and Thai, write vowel signs as combining marks, and a handle
+    /// may end in one, as that of the channel at [`youtube.com/@x`] does: `X`
+    /// and three marks. Handles aren't normalized, as YouTube stores some
+    /// decomposed.
+    ///
+    /// YouTube allows 3–30 characters in most scripts, but 1–10 in Han or
+    /// Hangul, as in [`@中`], and 2–20 in Ethiopic, Hiragana, or Katakana. It
+    /// doesn't say how it counts them, so this type counts Unicode scalar
+    /// values, and doesn't check the limits of each script. Nor does it check
+    /// YouTube's other rules for a new handle, such as that it mustn't look
+    /// like a URL or a phone number, or mix left-to-right and right-to-left
+    /// scripts.
+    ///
+    /// Spelling is preserved; equality, ordering, and hashing ignore case, as
+    /// YouTube's handles "aren't case-sensitive".
+    ///
+    /// See [YouTube handles][help].
+    ///
+    /// [`youtube.com/@x`]: https://www.youtube.com/@x
+    /// [`@中`]: https://www.youtube.com/@%E4%B8%AD
+    /// [help]: https://support.google.com/youtube/answer/11585688
     YoutubeHandle,
-    exact,
+    ignore_case,
     |s: &str| (1..=30).contains(&s.chars().count())
         && s.starts_with(char::is_alphanumeric)
-        && s.ends_with(char::is_alphanumeric)
-        && s.chars().all(|c| c.is_alphanumeric() || "_-.·".contains(c))
+        && s.ends_with(|c: char| c.is_alphanumeric() || is_mark(c))
+        && s.chars()
+            .all(|c| c.is_alphanumeric() || is_mark(c) || "_-.·".contains(c))
 );
