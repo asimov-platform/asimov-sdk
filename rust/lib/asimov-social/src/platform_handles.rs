@@ -160,21 +160,51 @@ fn ascii_name(input: &str, min: usize, max: usize, punctuation: &str) -> bool {
             .all(|c| c.is_ascii_alphanumeric() || punctuation.contains(c))
 }
 
+/// The top-level domains that the AT Protocol disallows in a handle.
+#[cfg(feature = "bluesky")]
+const BLUESKY_DISALLOWED_TLDS: [&str; 8] = [
+    "alt",
+    "arpa",
+    "example",
+    "internal",
+    "invalid",
+    "local",
+    "localhost",
+    "onion",
+];
+
 handle_type!(
     "bluesky",
-    /// A Bluesky domain handle: ASCII DNS labels, at most 253 bytes, with an
-    /// alphabetic TLD start. DIDs are profile selectors, not handles.
+    /// A Bluesky handle: a domain name, without its `@`. A DID, at which a
+    /// profile can be found too, isn't a handle.
+    ///
+    /// Contains at most 253 ASCII characters, in 2 or more labels separated
+    /// by `.`, each of 1–63 letters, digits, or hyphens, with no hyphen first
+    /// or last, and a letter first in the last label, as the AT Protocol's
+    /// handle spec requires. An internationalized domain is in its ASCII form,
+    /// as in `xn--…`. The spec also disallows a handle under the top-level
+    /// domains `.alt`, `.arpa`, `.example`, `.internal`, `.invalid`, `.local`,
+    /// `.localhost`, and `.onion`, which this type rejects, including
+    /// `handle.invalid`, which the spec uses to say that an account has no
+    /// valid handle. It calls that list "initial", so it may grow. It allows
+    /// `.test` only in development, which isn't checked.
+    ///
+    /// Parsing normalizes to lowercase, as the spec says to.
+    ///
+    /// See the [handle spec][spec].
+    ///
+    /// [spec]: https://atproto.com/specs/handle
     BlueskyHandle,
-    exact,
+    lowercase,
     |s: &str| s.len() <= 253
         && s.contains('.')
         && s.split('.').all(|label| ascii_name(label, 1, 63, "-")
             && !label.starts_with('-')
             && !label.ends_with('-'))
-        && s.rsplit('.')
-            .next()
-            .unwrap_or("")
-            .starts_with(|c: char| c.is_ascii_alphabetic())
+        && s.rsplit('.').next().is_some_and(|tld| {
+            tld.starts_with(|c: char| c.is_ascii_alphabetic())
+                && !BLUESKY_DISALLOWED_TLDS.contains(&tld)
+        })
 );
 
 handle_type!(

@@ -36,6 +36,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - asimov-social: `RedditHandle` accepts usernames shorter than 3 characters,
   such as `pg`, and compares handles ignoring case, as Reddit does
 
+### Changed
+- asimov-social: `BlueskyHandle` rejects handles under the top-level domains
+  that the AT Protocol disallows, such as `.local`, and normalizes handles
+  to lowercase, as the protocol says to
+
 ## 25.9.1 - 2026-11-16
 ### Added
 - asimov-http: `OriginProxy::client_builder` for origin-scoped reqwest

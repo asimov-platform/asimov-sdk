@@ -420,7 +420,19 @@ fn bluesky_dids_are_links_not_domain_handles() {
         "-alice.social",
         "alice-.social",
         "alice.123",
+        "alice.local",
+        "alice.Onion",
+        "handle.invalid",
+        "alice.example",
+        "alice.bsky.social.",
     ] {
-        assert!(SocialHandle::bluesky(invalid).is_err());
+        assert!(SocialHandle::bluesky(invalid).is_err(), "{invalid}");
+    }
+    for (valid, stored) in [
+        ("Alice.BSKY.social", "alice.bsky.social"),
+        ("xn--bcher-kva.example.com", "xn--bcher-kva.example.com"),
+        ("alice.test", "alice.test"),
+    ] {
+        assert_eq!(SocialHandle::bluesky(valid).unwrap().as_str(), stored);
     }
 }
