@@ -341,6 +341,20 @@ fn reddit_handles_take_legacy_usernames_and_ignore_case() {
     assert_eq!(mixed, SocialHandle::reddit("spez").unwrap());
 }
 
+#[cfg(feature = "substack")]
+#[test]
+fn substack_handles_take_letters_and_digits_in_lowercase() {
+    let long = "a".repeat(32);
+    for valid in ["ev", "a", "hamish", "angelasmith856578", &long] {
+        assert_eq!(SocialHandle::substack(valid).unwrap().as_str(), valid);
+    }
+    let too_long = "a".repeat(33);
+    for invalid in ["", "john-smith", "john_smith", "a.b", "é", &too_long] {
+        assert!(SocialHandle::substack(invalid).is_err(), "{invalid}");
+    }
+    assert_eq!(SocialHandle::substack("EV").unwrap().as_str(), "ev");
+}
+
 #[cfg(feature = "tiktok")]
 #[test]
 fn tiktok_handles_take_legacy_usernames_in_lowercase() {

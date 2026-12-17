@@ -40,6 +40,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - asimov-social: `BlueskyHandle` rejects handles under the top-level domains
   that the AT Protocol disallows, such as `.local`, and normalizes handles
   to lowercase, as the protocol says to
+- asimov-social: `SubstackHandle` takes 1–32 letters or digits, as
+  Substack's handles do, and normalizes them to lowercase, as Substack does
 
 ## 25.9.1 - 2026-11-16
 ### Added

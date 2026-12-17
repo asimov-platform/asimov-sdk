@@ -303,12 +303,24 @@ handle_type!(
 
 handle_type!(
     "substack",
-    /// A Substack profile identifier. Accepts a nonempty ASCII alphanumeric,
-    /// `_`, or `-` path segment; publication names and account availability are
-    /// not checked.
+    /// A Substack handle of a reader or a writer, without its `@`.
+    ///
+    /// Contains 1–32 ASCII letters or digits. Substack's help center says
+    /// that a handle has 4–32 letters or numbers, and every handle observed
+    /// takes only those, but older ones can be shorter, such as [`ev`]. None
+    /// of 1 character has been found, though not every one was tried. A
+    /// publication's subdomain is a separate name.
+    ///
+    /// Parsing normalizes to lowercase, as Substack stores a handle, and as its
+    /// API finds one only in lowercase.
+    ///
+    /// See [Substack handles][help].
+    ///
+    /// [`ev`]: https://substack.com/@ev
+    /// [help]: https://support.substack.com/hc/en-us/articles/15574565677204-What-are-Substack-Handles
     SubstackHandle,
-    exact,
-    |s: &str| ascii_name(s, 1, 255, "_-")
+    lowercase,
+    |s: &str| ascii_name(s, 1, 32, "")
 );
 
 handle_type!(
