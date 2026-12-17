@@ -265,7 +265,7 @@ fn username_validation_and_percent_decoding() {
         (SocialPlatform::Reddit, "contains.dot"),
         (SocialPlatform::Snapchat, "1alice"),
         (SocialPlatform::Snapchat, "alice_"),
-        (SocialPlatform::Twitch, "abc"),
+        (SocialPlatform::Twitch, ""),
         (SocialPlatform::Twitch, "contains.dot"),
     ] {
         assert!(platform.handle(invalid).is_err(), "{platform}: {invalid}");
@@ -337,6 +337,20 @@ fn tiktok_handles_take_legacy_usernames_in_lowercase() {
         assert!(SocialHandle::tiktok(invalid).is_err(), "{invalid}");
     }
     assert_eq!(SocialHandle::tiktok("MrBeast").unwrap().as_str(), "mrbeast");
+}
+
+#[cfg(feature = "twitch")]
+#[test]
+fn twitch_handles_take_short_logins_in_lowercase() {
+    let long = "a".repeat(25);
+    for valid in ["x", "orb", "1234", "_a", "a_b", &long] {
+        assert_eq!(SocialHandle::twitch(valid).unwrap().as_str(), valid);
+    }
+    let too_long = "a".repeat(26);
+    for invalid in ["", "a.b", "a-b", "a b", "é", &too_long] {
+        assert!(SocialHandle::twitch(invalid).is_err(), "{invalid}");
+    }
+    assert_eq!(SocialHandle::twitch("Alice").unwrap().as_str(), "alice");
 }
 
 #[cfg(feature = "youtube")]

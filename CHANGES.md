@@ -31,6 +31,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - asimov-social: `TiktokHandle` accepts the legacy usernames that TikTok
   still has, such as `a` and `a.`, and normalizes them to lowercase, as
   TikTok does
+- asimov-social: `TwitchHandle` accepts logins shorter than 4 characters,
+  such as `x`, and normalizes them to lowercase, as Twitch does
 
 ## 25.9.1 - 2026-11-16
 ### Added

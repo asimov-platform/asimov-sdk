@@ -306,10 +306,27 @@ handle_type!(
 
 handle_type!(
     "twitch",
-    /// A Twitch username: 4–25 ASCII letters, digits, or underscores.
+    /// A Twitch username (aka login).
+    ///
+    /// Contains 1–25 ASCII letters, digits, or underscores. Twitch's help
+    /// pages say that a username has 4–25 characters, and name no character
+    /// set, but older or staff accounts are shorter, such as [`x`] and
+    /// [`orb`], and every login observed takes only these characters. A new
+    /// username can't start with `_`, according to Twitch's developer forums,
+    /// but this isn't checked.
+    ///
+    /// Parsing normalizes to lowercase, as Twitch's logins are, and its
+    /// display names differ from them only in case, unless localized.
+    ///
+    /// See [creating an account][help] and [display names][names].
+    ///
+    /// [`x`]: https://www.twitch.tv/x/about
+    /// [`orb`]: https://www.twitch.tv/orb/about
+    /// [help]: https://help.twitch.tv/s/article/creating-an-account-with-twitch
+    /// [names]: https://help.twitch.tv/s/article/display-names-on-twitch
     TwitchHandle,
-    exact,
-    |s: &str| ascii_name(s, 4, 25, "_")
+    lowercase,
+    |s: &str| ascii_name(s, 1, 25, "_")
 );
 
 handle_type!(
