@@ -52,6 +52,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   local.ai, and Intro.co as those platforms do, so that a
   `SocialLink::LumaProfile` that holds a `usr-` ID no longer converts to a
   `SocialHandle`
+- asimov-prompt, asimov-server: Upgrade `known-types-openai` from 0.0.8 to
+  0.2.0, whose OpenAI types `asimov-prompt` converts to and from, and which
+  no longer depends on bincode or rasn
 
 ## 25.9.1 - 2026-11-16
 ### Added

@@ -2424,26 +2424,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "383d29d513d8764dcdc42ea295d979eb99c3c9f00607b3692cf68a431f7dca72"
 
 [[package]]
-name = "bincode"
-version = "2.0.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "36eaf5d7b090263e8150820482d5d93cd964a81e4019913c972f4edcc6edb740"
-dependencies = [
- "bincode_derive",
- "serde",
- "unty",
-]
-
-[[package]]
-name = "bincode_derive"
-version = "2.0.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bf95709a440f45e986983918d0e8a1f30a9b1df04918fc828670606804ac3c09"
-dependencies = [
- "virtue",
-]
-
-[[package]]
 name = "bindgen"
 version = "0.69.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2533,16 +2513,6 @@ dependencies = [
  "radium",
  "tap",
  "wyz",
-]
-
-[[package]]
-name = "bitvec-nom2"
-version = "0.2.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d988fcc40055ceaa85edc55875a08f8abd29018582647fd82ad6128dba14a5f0"
-dependencies = [
- "bitvec",
- "nom",
 ]
 
 [[package]]
@@ -6719,7 +6689,7 @@ checksum = "195db3d6785b63c547f51095f0a83d6c538863f037c51cb354046805effca8c9"
 dependencies = [
  "async-graphql",
  "borsh",
- "musli 0.1.9",
+ "musli",
  "serde",
  "sqlx",
 ]
@@ -6734,7 +6704,7 @@ dependencies = [
  "borsh",
  "derive_more",
  "known-types",
- "musli 0.1.9",
+ "musli",
  "serde",
  "sqlx",
  "unicase",
@@ -6750,7 +6720,7 @@ dependencies = [
  "borsh",
  "derive_more",
  "known-types",
- "musli 0.1.9",
+ "musli",
  "serde",
  "sqlx",
  "unicase",
@@ -6766,7 +6736,7 @@ dependencies = [
  "borsh",
  "derive_more",
  "known-types",
- "musli 0.1.9",
+ "musli",
  "serde",
  "sqlx",
 ]
@@ -6781,7 +6751,7 @@ dependencies = [
  "borsh",
  "derive_more",
  "known-types",
- "musli 0.1.9",
+ "musli",
  "serde",
  "sqlx",
 ]
@@ -6796,7 +6766,7 @@ dependencies = [
  "borsh",
  "derive_more",
  "known-types",
- "musli 0.1.9",
+ "musli",
  "serde",
  "sqlx",
  "unicase",
@@ -6812,7 +6782,7 @@ dependencies = [
  "borsh",
  "derive_more",
  "known-types",
- "musli 0.1.9",
+ "musli",
  "percent-encoding",
  "serde",
  "sqlx",
@@ -6829,7 +6799,7 @@ dependencies = [
  "borsh",
  "derive_more",
  "known-types",
- "musli 0.1.9",
+ "musli",
  "serde",
  "sqlx",
 ]
@@ -6844,7 +6814,7 @@ dependencies = [
  "borsh",
  "derive_more",
  "known-types",
- "musli 0.1.9",
+ "musli",
  "serde",
  "sqlx",
  "unicase",
@@ -6852,14 +6822,12 @@ dependencies = [
 
 [[package]]
 name = "known-types-openai"
-version = "0.0.8"
+version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4fac2b23649fa863ff29eb1cd778060303e37827b1210c19e382f32156771799"
+checksum = "bb3035521f343a39997a9efaa60a5080ea8b7dc6f2ffe7b9de84e019d76181d9"
 dependencies = [
- "bincode",
  "borsh",
- "musli 0.0.131",
- "rasn",
+ "musli",
  "serde",
 ]
 
@@ -6873,7 +6841,7 @@ dependencies = [
  "borsh",
  "derive_more",
  "known-types",
- "musli 0.1.9",
+ "musli",
  "serde",
  "sqlx",
  "unicase",
@@ -6889,7 +6857,7 @@ dependencies = [
  "borsh",
  "derive_more",
  "known-types",
- "musli 0.1.9",
+ "musli",
  "serde",
  "sqlx",
 ]
@@ -6904,7 +6872,7 @@ dependencies = [
  "borsh",
  "derive_more",
  "known-types",
- "musli 0.1.9",
+ "musli",
  "serde",
  "sqlx",
  "unicase",
@@ -7428,35 +7396,14 @@ checksum = "743fb55ba31b18fb1ecef6bdc9aa2743314978ac084044301a7eee33fb99a20d"
 
 [[package]]
 name = "musli"
-version = "0.0.131"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "73db912f61beab22204a8d3a908b4bc6903ae86e05f614bb418b2f45ef4549df"
-dependencies = [
- "loom 0.7.2",
- "musli-core 0.0.131",
- "serde",
- "simdutf8",
-]
-
-[[package]]
-name = "musli"
 version = "0.1.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b78952134c9c19fa4f7006f7f2a7c31fa7a1eb83fabc326bb5455bb39e8b3ab7"
 dependencies = [
  "loom 0.7.2",
- "musli-core 0.1.9",
+ "musli-core",
  "serde",
  "simdutf8",
-]
-
-[[package]]
-name = "musli-core"
-version = "0.0.131"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5e57ddb0fac1b85c4aa0f46526eb2d1c07295ef9f5f25ced9e93fda4a1b8adb0"
-dependencies = [
- "musli-macros 0.0.131",
 ]
 
 [[package]]
@@ -7465,18 +7412,7 @@ version = "0.1.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b35216815865f811fc5d39b2164a1aa6071ca2eee5dfa587ac2fba8ae39506eb"
 dependencies = [
- "musli-macros 0.1.9",
-]
-
-[[package]]
-name = "musli-macros"
-version = "0.0.131"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f53a6d4406d4983e6ec9718b78906b4e7678348ec54b8a017f7ba6cdedad12ca"
-dependencies = [
- "proc-macro2",
- "quote",
- "syn 2.0.119",
+ "musli-macros",
 ]
 
 [[package]]
@@ -9251,53 +9187,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "rasn"
-version = "0.26.6"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7863f4e3d3cbbe0d3a427aa48447c42b5a74a579cbfa7afa63735b0c10879c44"
-dependencies = [
- "bitvec",
- "bitvec-nom2",
- "bytes",
- "chrono",
- "either",
- "nom",
- "num-bigint",
- "num-integer",
- "num-traits",
- "once_cell",
- "rasn-derive",
- "serde_json",
- "snafu",
- "xml-no-std",
-]
-
-[[package]]
-name = "rasn-derive"
-version = "0.26.6"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7a16f695759320ec969864fe5e7aa8e2a9c5665469565b100b8c8c1a36cd5484"
-dependencies = [
- "proc-macro2",
- "rasn-derive-impl",
- "syn 2.0.119",
-]
-
-[[package]]
-name = "rasn-derive-impl"
-version = "0.26.6"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f14454245fd76215b830d083b6b6c6842047e50cb7ee73ce1e769d4b099c89fd"
-dependencies = [
- "either",
- "itertools 0.13.0",
- "proc-macro2",
- "quote",
- "syn 2.0.119",
- "uuid",
-]
-
-[[package]]
 name = "raw-cpuid"
 version = "11.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -10650,27 +10539,6 @@ dependencies = [
  "autocfg",
  "static_assertions",
  "version_check",
-]
-
-[[package]]
-name = "snafu"
-version = "0.8.9"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6e84b3f4eacbf3a1ce05eac6763b4d629d60cbc94d632e4092c54ade71f1e1a2"
-dependencies = [
- "snafu-derive",
-]
-
-[[package]]
-name = "snafu-derive"
-version = "0.8.9"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c1c97747dbf44bb1ca44a561ece23508e99cb592e862f22222dcf42f51d1e451"
-dependencies = [
- "heck",
- "proc-macro2",
- "quote",
- "syn 2.0.119",
 ]
 
 [[package]]
@@ -12046,12 +11914,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8ecb6da28b8a351d773b68d5825ac39017e680750f980f3a1a85cd8dd28a47c1"
 
 [[package]]
-name = "unty"
-version = "0.0.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6d49784317cd0d1ee7ec5c716dd598ec5b4483ea832a2dced265471cc0f690ae"
-
-[[package]]
 name = "ureq"
 version = "3.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -12189,12 +12051,6 @@ name = "version_check"
 version = "0.9.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
-
-[[package]]
-name = "virtue"
-version = "0.0.18"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "051eb1abcf10076295e815102942cc58f9d5e3b4560e46e53c21e8ff6f3af7b1"
 
 [[package]]
 name = "walkdir"
@@ -12951,12 +12807,6 @@ dependencies = [
  "thiserror 2.0.21",
  "time",
 ]
-
-[[package]]
-name = "xml-no-std"
-version = "0.8.26"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cd223bc94c615fc02bf2f4bbc22a4a9bfe489c2add3ec10b1038df3aca44cac7"
 
 [[package]]
 name = "xml-rs"

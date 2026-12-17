@@ -201,7 +201,7 @@ memchr = { version = "2.7", default-features = false }
 miette = { version = "7.6", default-features = false, features = ["derive"] }
 num-derive = { version = "0.4", default-features = false }
 num-traits = { version = "0.2", default-features = false }
-openai = { package = "known-types-openai", version = "0.0.8", default-features = false, features = [
+openai = { package = "known-types-openai", version = "0.2.0", default-features = false, features = [
     "alloc",
 ] }
 percent-encoding = { version = "2", default-features = false }
