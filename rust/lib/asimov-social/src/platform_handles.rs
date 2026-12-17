@@ -240,10 +240,24 @@ handle_type!(
 
 handle_type!(
     "reddit",
-    /// A Reddit username: 3–20 ASCII letters, digits, underscores, or hyphens.
+    /// A Reddit username, without its `u/`.
+    ///
+    /// Contains 1–20 ASCII letters, digits, `_`, or `-`, in any position.
+    /// Reddit's open-source code checked a new username for 3–20 of these
+    /// characters from 2008 to 2017, but older accounts can be shorter, such
+    /// as [`pg`], which has existed since 2005.
+    ///
+    /// Spelling is preserved; equality, ordering, and hashing ignore case, as
+    /// Reddit's code does when it looks up a username.
+    ///
+    /// See Reddit's [`validator.py`][validator] and [`account.py`][account].
+    ///
+    /// [`pg`]: https://www.reddit.com/user/pg/
+    /// [validator]: https://github.com/reddit-archive/reddit/blob/753b17407e9a9dca09558526805922de24133d53/r2/r2/lib/validator/validator.py#L1567-L1606
+    /// [account]: https://github.com/reddit-archive/reddit/blob/753b17407e9a9dca09558526805922de24133d53/r2/r2/models/account.py#L370-L400
     RedditHandle,
-    exact,
-    |s: &str| ascii_name(s, 3, 20, "_-")
+    ignore_case,
+    |s: &str| ascii_name(s, 1, 20, "_-")
 );
 
 handle_type!(

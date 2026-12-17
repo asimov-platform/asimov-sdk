@@ -261,7 +261,7 @@ fn username_validation_and_percent_decoding() {
     for (platform, invalid) in [
         (SocialPlatform::Pinterest, "contains-dash"),
         (SocialPlatform::Pinterest, "ab"),
-        (SocialPlatform::Reddit, "ab"),
+        (SocialPlatform::Reddit, ""),
         (SocialPlatform::Reddit, "contains.dot"),
         (SocialPlatform::Snapchat, "1alice"),
         (SocialPlatform::Snapchat, "alice_"),
@@ -323,6 +323,22 @@ fn gitlab_handles_take_legacy_usernames() {
         SocialHandle::gitlab("Alice").unwrap(),
         SocialHandle::gitlab("alice").unwrap()
     );
+}
+
+#[cfg(feature = "reddit")]
+#[test]
+fn reddit_handles_take_legacy_usernames_and_ignore_case() {
+    let long = "a".repeat(20);
+    for valid in ["pg", "a", "a-b_c", "-a_", &long] {
+        assert_eq!(SocialHandle::reddit(valid).unwrap().as_str(), valid);
+    }
+    let too_long = "a".repeat(21);
+    for invalid in ["", "a.b", "a b", "é", &too_long] {
+        assert!(SocialHandle::reddit(invalid).is_err(), "{invalid}");
+    }
+    let mixed = SocialHandle::reddit("Spez").unwrap();
+    assert_eq!(mixed.as_str(), "Spez");
+    assert_eq!(mixed, SocialHandle::reddit("spez").unwrap());
 }
 
 #[cfg(feature = "tiktok")]

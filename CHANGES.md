@@ -33,6 +33,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   TikTok does
 - asimov-social: `TwitchHandle` accepts logins shorter than 4 characters,
   such as `x`, and normalizes them to lowercase, as Twitch does
+- asimov-social: `RedditHandle` accepts usernames shorter than 3 characters,
+  such as `pg`, and compares handles ignoring case, as Reddit does
 
 ## 25.9.1 - 2026-11-16
 ### Added
