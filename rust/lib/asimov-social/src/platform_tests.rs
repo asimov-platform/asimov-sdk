@@ -304,6 +304,27 @@ fn unicode_handles_round_trip_through_urls() {
     assert_eq!(url.parse::<SocialHandle>().unwrap(), handle);
 }
 
+#[cfg(feature = "gitlab")]
+#[test]
+fn gitlab_handles_take_legacy_usernames() {
+    let long = "a".repeat(255);
+    for valid in [
+        "a", "1", "_", "_a", ".a", "__init__", "A-", "A__", "a..b", "a.b-c_d", &long,
+    ] {
+        assert_eq!(SocialHandle::gitlab(valid).unwrap().as_str(), valid);
+    }
+    let too_long = "a".repeat(256);
+    for invalid in [
+        "", "-", ".", "-a", "a.", "a.git", "a.atom", "a b", "a/b", "é", &too_long,
+    ] {
+        assert!(SocialHandle::gitlab(invalid).is_err(), "{invalid}");
+    }
+    assert_eq!(
+        SocialHandle::gitlab("Alice").unwrap(),
+        SocialHandle::gitlab("alice").unwrap()
+    );
+}
+
 #[cfg(feature = "youtube")]
 #[test]
 fn youtube_handles_take_marks_and_ignore_case() {

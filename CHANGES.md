@@ -25,6 +25,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - asimov-social: `YoutubeHandle` accepts combining marks, as handles in
   scripts such as Hindi have, and compares handles ignoring case, as
   YouTube does
+- asimov-social: `GitlabHandle` accepts the legacy usernames that GitLab
+  still has, such as `_`, `.a`, and `A-`, and compares handles ignoring
+  case, as GitLab does
 
 ## 25.9.1 - 2026-11-16
 ### Added

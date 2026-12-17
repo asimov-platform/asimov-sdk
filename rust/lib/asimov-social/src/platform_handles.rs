@@ -190,15 +190,32 @@ handle_type!(
 
 handle_type!(
     "gitlab",
-    /// A GitLab.com username: 2–255 ASCII letters, digits, `_`, `-`, or `.`; no
-    /// leading punctuation, trailing dot, repeated dots, or `.git`/`.atom`
-    /// suffix. Reserved names are not checked.
+    /// A GitLab.com username.
+    ///
+    /// Contains 1–255 ASCII letters, digits, `_`, `-`, or `.`, with no `-`
+    /// first, no `.` last, and no `.git` or `.atom` at the end, as GitLab's
+    /// legacy rule for a namespace's path, which it still checks whenever one
+    /// is saved, requires. A new or changed username must also follow a
+    /// stricter rule, since 2020 and 2023: 2–255 letters or digits, joined by
+    /// single `_`, `-`, or `.`. But older accounts still break it, such as
+    /// [`_`], [`.a`], [`__init__`], and `A-`. GitLab's reserved names aren't
+    /// checked.
+    ///
+    /// Spelling is preserved; equality, ordering, and hashing ignore case, as
+    /// GitLab's lookups do.
+    ///
+    /// See GitLab's [`path_regex.rb`][path] and [`namespace.rb`][namespace].
+    ///
+    /// [`_`]: https://gitlab.com/api/v4/users?username=_
+    /// [`.a`]: https://gitlab.com/api/v4/users?username=.a
+    /// [`__init__`]: https://gitlab.com/api/v4/users?username=__init__
+    /// [path]: https://gitlab.com/gitlab-org/gitlab/-/blob/master/lib/gitlab/path_regex.rb
+    /// [namespace]: https://gitlab.com/gitlab-org/gitlab/-/blob/master/app/models/namespace.rb
     GitlabHandle,
-    exact,
-    |s: &str| ascii_name(s, 2, 255, "_-.")
-        && s.starts_with(|c: char| c.is_ascii_alphanumeric())
+    ignore_case,
+    |s: &str| ascii_name(s, 1, 255, "_-.")
+        && !s.starts_with('-')
         && !s.ends_with('.')
-        && !s.contains("..")
         && !s.ends_with(".git")
         && !s.ends_with(".atom")
 );
