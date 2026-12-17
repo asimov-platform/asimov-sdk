@@ -98,18 +98,18 @@ tokio-stream = { version = "0.1.19", default-features = false }
 tokio-util = { version = "0.7.20", default-features = false }
 
 # Social media:
-known-types = { version = "0.1.5", default-features = false, features = ["alloc"] }
-known-types-facebook = { version = "0.1.5", default-features = false, features = ["alloc"] }
-known-types-github = { version = "0.1.5", default-features = false, features = ["alloc"] }
-known-types-gravatar = { version = "0.1.5", default-features = false, features = ["alloc"] }
-known-types-instagram = { version = "0.1.5", default-features = false, features = ["alloc"] }
-known-types-introco = { version = "0.1.5", default-features = false, features = ["alloc"] }
-known-types-linkedin = { version = "0.1.5", default-features = false, features = ["alloc"] }
-known-types-localai = { version = "0.1.5", default-features = false, features = ["alloc"] }
-known-types-luma = { version = "0.1.5", default-features = false, features = ["alloc"] }
-known-types-telegram = { version = "0.1.5", default-features = false, features = ["alloc"] }
-known-types-whatsapp = { version = "0.1.5", default-features = false, features = ["alloc"] }
-known-types-x = { version = "0.1.5", default-features = false, features = ["alloc"] }
+known-types = { version = "0.2.0", default-features = false, features = ["alloc"] }
+known-types-facebook = { version = "0.2.0", default-features = false, features = ["alloc"] }
+known-types-github = { version = "0.2.0", default-features = false, features = ["alloc"] }
+known-types-gravatar = { version = "0.2.0", default-features = false, features = ["alloc"] }
+known-types-instagram = { version = "0.2.0", default-features = false, features = ["alloc"] }
+known-types-introco = { version = "0.2.0", default-features = false, features = ["alloc"] }
+known-types-linkedin = { version = "0.2.0", default-features = false, features = ["alloc"] }
+known-types-localai = { version = "0.2.0", default-features = false, features = ["alloc"] }
+known-types-luma = { version = "0.2.0", default-features = false, features = ["alloc"] }
+known-types-telegram = { version = "0.2.0", default-features = false, features = ["alloc"] }
+known-types-whatsapp = { version = "0.2.0", default-features = false, features = ["alloc"] }
+known-types-x = { version = "0.2.0", default-features = false, features = ["alloc"] }
 
 agent-detector = { version = "0.2", default-features = false }
 allocation-counter = { version = "0.8", default-features = false }

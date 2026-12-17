@@ -46,6 +46,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Pinterest does
 - asimov-social: `ThreadsHandle` normalizes usernames to lowercase, as
   Instagram does
+- asimov-social: Upgrade `known-types` to 0.2.0, whose handle types follow
+  each platform's rules more closely: they accept more of the handles that
+  GitHub, Telegram, WhatsApp, and Facebook have, and check those of Luma,
+  local.ai, and Intro.co as those platforms do, so that a
+  `SocialLink::LumaProfile` that holds a `usr-` ID no longer converts to a
+  `SocialHandle`
 
 ## 25.9.1 - 2026-11-16
 ### Added

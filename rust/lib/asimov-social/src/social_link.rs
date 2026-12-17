@@ -283,7 +283,9 @@ pub enum SocialLink {
     LumaPage(String),
 
     /// A Luma profile, storing its handle: `https://luma.com/user/:handle`.
-    /// Also accepts `https://luma.com/usr-...`, retaining the entire `usr-` ID.
+    /// Also accepts `https://luma.com/usr-...`, retaining the entire `usr-` ID,
+    /// which isn't a handle, so that such a link doesn't convert to a
+    /// [`SocialHandle`].
     /// Identifies a person rather than an event or calendar; see Luma's
     /// [profile documentation](https://help.luma.com/p/managing-your-profile).
     #[display("https://luma.com/user/{}", encoded_component(_0))]
@@ -589,7 +591,8 @@ impl TryFrom<SocialHandle> for SocialLink {
 ///
 /// Relationship and content links are rejected rather than discarding their
 /// resource selection. LinkedIn company handles and Luma calendar/event slugs
-/// are likewise not interpreted as personal account handles.
+/// are likewise not interpreted as personal account handles. A Luma profile
+/// link that holds a `usr-` ID rather than a handle fails as an invalid handle.
 impl TryFrom<&SocialLink> for SocialHandle {
     type Error = SocialLinkConversionError;
 
@@ -1503,6 +1506,17 @@ mod tests {
     fn parsed_profile_still_requires_handle_validation() {
         let link: SocialLink = "https://github.com/not%20a%20handle".parse().unwrap();
         assert_eq!(link, SocialLink::GithubProfile("not a handle".into()));
+        assert!(matches!(
+            SocialHandle::try_from(link),
+            Err(SocialLinkConversionError::InvalidHandle(_))
+        ));
+    }
+
+    #[cfg(feature = "luma")]
+    #[test]
+    fn luma_user_id_is_not_a_handle() {
+        let link: SocialLink = "https://luma.com/usr-abc".parse().unwrap();
+        assert_eq!(link, SocialLink::LumaProfile("usr-abc".into()));
         assert!(matches!(
             SocialHandle::try_from(link),
             Err(SocialLinkConversionError::InvalidHandle(_))
