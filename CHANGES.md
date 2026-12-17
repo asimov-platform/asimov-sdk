@@ -44,6 +44,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Substack's handles do, and normalizes them to lowercase, as Substack does
 - asimov-social: `PinterestHandle` rejects usernames of digits alone, as
   Pinterest does
+- asimov-social: `ThreadsHandle` normalizes usernames to lowercase, as
+  Instagram does
 
 ## 25.9.1 - 2026-11-16
 ### Added

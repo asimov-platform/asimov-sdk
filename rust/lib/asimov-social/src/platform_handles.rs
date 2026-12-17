@@ -336,10 +336,24 @@ handle_type!(
 
 handle_type!(
     "threads",
-    /// A Threads username: 1–30 ASCII letters, digits, underscores, or dots; no
-    /// leading, trailing, or consecutive dots.
+    /// A Threads username, without its `@`.
+    ///
+    /// Contains 1–30 ASCII letters, digits, `_`, or `.`, with no period first,
+    /// last, or next to another, as an Instagram username does. Meta documents
+    /// no separate rule for Threads, where a profile created with Instagram
+    /// takes its username. Since 2025, a profile can also be created with an
+    /// email address or a phone number, with a new username, and the two can
+    /// differ, so the same username on Threads and on Instagram may belong to
+    /// different people.
+    ///
+    /// Parsing normalizes to lowercase, as Instagram does.
+    ///
+    /// See [creating a profile][create] and [username changes][changes].
+    ///
+    /// [create]: https://help.threads.com/1747515265645443/
+    /// [changes]: https://help.threads.com/1748374355831404/
     ThreadsHandle,
-    exact,
+    lowercase,
     |s: &str| ascii_name(s, 1, 30, "_.")
         && !s.starts_with('.')
         && !s.ends_with('.')

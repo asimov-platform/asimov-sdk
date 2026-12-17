@@ -356,6 +356,16 @@ fn substack_handles_take_letters_and_digits_in_lowercase() {
     assert_eq!(SocialHandle::substack("EV").unwrap().as_str(), "ev");
 }
 
+#[cfg(feature = "threads")]
+#[test]
+fn threads_handles_are_lowercase() {
+    for invalid in ["", ".alice", "alice.", "al..ice", "al-ice", "é"] {
+        assert!(SocialHandle::threads(invalid).is_err(), "{invalid}");
+    }
+    let handle = SocialHandle::threads("Alice.Smith_").unwrap();
+    assert_eq!(handle.as_str(), "alice.smith_");
+}
+
 #[cfg(feature = "tiktok")]
 #[test]
 fn tiktok_handles_take_legacy_usernames_in_lowercase() {
