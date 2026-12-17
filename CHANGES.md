@@ -42,6 +42,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   to lowercase, as the protocol says to
 - asimov-social: `SubstackHandle` takes 1–32 letters or digits, as
   Substack's handles do, and normalizes them to lowercase, as Substack does
+- asimov-social: `PinterestHandle` rejects usernames of digits alone, as
+  Pinterest does
 
 ## 25.9.1 - 2026-11-16
 ### Added

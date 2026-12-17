@@ -262,10 +262,21 @@ handle_type!(
 
 handle_type!(
     "pinterest",
-    /// A Pinterest username: 3–30 ASCII letters, digits, or underscores.
+    /// A Pinterest username.
+    ///
+    /// Contains 3–30 ASCII letters, digits, or underscores, not all digits, as
+    /// Pinterest's help center says. Third parties claim some usernames of 2
+    /// characters or with periods, but none has been confirmed.
+    ///
+    /// Comparisons are exact, as Pinterest doesn't say whether it ignores
+    /// case.
+    ///
+    /// See [editing your profile][help].
+    ///
+    /// [help]: https://help.pinterest.com/en/article/edit-your-profile
     PinterestHandle,
     exact,
-    |s: &str| ascii_name(s, 3, 30, "_")
+    |s: &str| ascii_name(s, 3, 30, "_") && !s.bytes().all(|b| b.is_ascii_digit())
 );
 
 handle_type!(

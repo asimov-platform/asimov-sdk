@@ -261,6 +261,7 @@ fn username_validation_and_percent_decoding() {
     for (platform, invalid) in [
         (SocialPlatform::Pinterest, "contains-dash"),
         (SocialPlatform::Pinterest, "ab"),
+        (SocialPlatform::Pinterest, "123"),
         (SocialPlatform::Reddit, ""),
         (SocialPlatform::Reddit, "contains.dot"),
         (SocialPlatform::Snapchat, "1alice"),
