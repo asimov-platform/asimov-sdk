@@ -281,11 +281,27 @@ handle_type!(
 
 handle_type!(
     "tiktok",
-    /// A TikTok username: 2–24 ASCII letters, digits, underscores, or dots,
-    /// with no trailing dot.
+    /// A TikTok username, without its `@`.
+    ///
+    /// Contains 1–24 ASCII letters, digits, `_`, or `.`, in any position.
+    /// TikTok's help page says that a username has 2–24 of these characters,
+    /// with no period at the end, but older accounts break both rules, such as
+    /// [`@a`] and [`@a.`], and others start with a period or have two in a
+    /// row, such as [`@.jake`] and [`@a..b`].
+    ///
+    /// Parsing normalizes to lowercase, as TikTok resolves a username in any
+    /// case to its lowercase form.
+    ///
+    /// See [changing your username][help].
+    ///
+    /// [`@a`]: https://www.tiktok.com/@a
+    /// [`@a.`]: https://www.tiktok.com/@a.
+    /// [`@.jake`]: https://www.tiktok.com/@.jake
+    /// [`@a..b`]: https://www.tiktok.com/@a..b
+    /// [help]: https://support.tiktok.com/en/getting-started/setting-up-your-profile/changing-your-username
     TiktokHandle,
-    exact,
-    |s: &str| ascii_name(s, 2, 24, "_.") && !s.ends_with('.')
+    lowercase,
+    |s: &str| ascii_name(s, 1, 24, "_.")
 );
 
 handle_type!(

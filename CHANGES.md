@@ -28,6 +28,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - asimov-social: `GitlabHandle` accepts the legacy usernames that GitLab
   still has, such as `_`, `.a`, and `A-`, and compares handles ignoring
   case, as GitLab does
+- asimov-social: `TiktokHandle` accepts the legacy usernames that TikTok
+  still has, such as `a` and `a.`, and normalizes them to lowercase, as
+  TikTok does
 
 ## 25.9.1 - 2026-11-16
 ### Added

@@ -325,6 +325,20 @@ fn gitlab_handles_take_legacy_usernames() {
     );
 }
 
+#[cfg(feature = "tiktok")]
+#[test]
+fn tiktok_handles_take_legacy_usernames_in_lowercase() {
+    let long = "a".repeat(24);
+    for valid in ["a", "a.", ".jake", "a..b", "_a", "a_", "123", &long] {
+        assert_eq!(SocialHandle::tiktok(valid).unwrap().as_str(), valid);
+    }
+    let too_long = "a".repeat(25);
+    for invalid in ["", "a-b", "a b", "é", &too_long] {
+        assert!(SocialHandle::tiktok(invalid).is_err(), "{invalid}");
+    }
+    assert_eq!(SocialHandle::tiktok("MrBeast").unwrap().as_str(), "mrbeast");
+}
+
 #[cfg(feature = "youtube")]
 #[test]
 fn youtube_handles_take_marks_and_ignore_case() {
