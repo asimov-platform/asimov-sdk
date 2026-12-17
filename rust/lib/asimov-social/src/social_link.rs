@@ -345,6 +345,9 @@ pub enum SocialLink {
 
     /// An X list, storing a positive numeric ID: `https://x.com/i/lists/:id`.
     /// Parsing rejects zero, signs, non-digits, and values exceeding `i64::MAX`.
+    /// X's list IDs have been 63-bit snowflakes since 2014, and smaller
+    /// integers before then, so they all fit; X's API gives them as strings.
+    /// See [X IDs](https://docs.x.com/resources/fundamentals/x-ids).
     #[display("https://x.com/i/lists/{_0}")]
     XList(i64),
 

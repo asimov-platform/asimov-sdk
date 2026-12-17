@@ -3,6 +3,13 @@
 //! Account identifiers for platforms without a `known-types` handle wrapper.
 //!
 //! Parsers accept percent-encoded UTF-8 and retain decoded identifiers.
+//!
+//! Each type checks the widest rule that the platform's known accounts fit,
+//! which can be looser than what it lets a user register today: rules that
+//! apply only when a handle is registered or changed, such as reserved names,
+//! aren't checked. Equality, ordering, and hashing treat case as each platform
+//! does, where known: some types normalize handles to lowercase, others keep
+//! their spelling but ignore case, and the rest compare them exactly.
 
 use alloc::string::{String, ToString};
 use core::str::FromStr;
@@ -209,8 +216,16 @@ handle_type!(
 
 handle_type!(
     "discord",
-    /// A Discord profile identifier: a nonzero decimal `u64` snowflake, not a
-    /// username. Leading zeroes are rejected.
+    /// A Discord user ID, not a username: a nonzero decimal `u64`, with no
+    /// leading zeros.
+    ///
+    /// Discord's IDs are snowflakes of up to 64 bits, which its API always
+    /// gives as decimal strings. It uses `0` not as an ID, but to page results
+    /// from the beginning of time.
+    ///
+    /// See [snowflakes][docs].
+    ///
+    /// [docs]: https://docs.discord.com/developers/reference#snowflakes
     DiscordHandle,
     exact,
     |s: &str| !s.starts_with('0')
@@ -252,9 +267,21 @@ handle_type!(
 
 handle_type!(
     "medium",
-    /// A Medium profile identifier. Accepts a nonempty ASCII alphanumeric, `_`,
-    /// `-`, or `.` path segment; account availability and registration rules
-    /// are not checked.
+    /// A Medium username, without its `@`.
+    ///
+    /// Contains 1–255 ASCII letters, digits, `_`, `-`, or `.`, other than `.`
+    /// or `..`, which are path segments of their own. Medium publishes no
+    /// rules for a username, so these bounds are generous. The usernames that
+    /// Wikidata lists, such as `Joy.Buolamwini`, take these characters in
+    /// mixed case, and none is longer than 30, the maximum that Wikidata's
+    /// format constraint sets, though that constraint may itself have kept out
+    /// longer ones. A publication, at `medium.com/{name}`, has a separate name.
+    ///
+    /// Comparisons are exact, as Medium doesn't say whether it ignores case.
+    ///
+    /// See Wikidata's [Medium username][wikidata] property.
+    ///
+    /// [wikidata]: https://www.wikidata.org/wiki/Property:P3899
     MediumHandle,
     exact,
     |s: &str| ascii_name(s, 1, 255, "_-.") && s != "." && s != ".."
@@ -303,8 +330,21 @@ handle_type!(
 
 handle_type!(
     "snapchat",
-    /// A Snapchat username: 3–15 ASCII letters, digits, `_`, `-`, or `.`;
-    /// starts with a letter and ends with a letter or digit.
+    /// A Snapchat username.
+    ///
+    /// Contains 3–15 ASCII letters, digits, `-`, `_`, or `.`, with a letter
+    /// first and a letter or digit last, as Snapchat's support page says. It
+    /// allows "one of -, _, or .", which this type reads as the symbols that a
+    /// username may take, any number of times. A guide of 2016 stated no rule
+    /// for the last character, so older usernames might end in a symbol, but
+    /// none has been found.
+    ///
+    /// Comparisons are exact, as Snapchat doesn't say whether it ignores case,
+    /// though its URLs show usernames in lowercase.
+    ///
+    /// See [changing your username][help].
+    ///
+    /// [help]: https://help.snapchat.com/hc/en-us/articles/7012349845140-How-do-I-change-my-Snapchat-username
     SnapchatHandle,
     exact,
     |s: &str| ascii_name(s, 3, 15, "_-.")
