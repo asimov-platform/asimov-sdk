@@ -6683,9 +6683,9 @@ dependencies = [
 
 [[package]]
 name = "known-types"
-version = "0.2.0"
+version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "195db3d6785b63c547f51095f0a83d6c538863f037c51cb354046805effca8c9"
+checksum = "7ffc870fce1e90c1adfedcbb8e2a95216279ef509767f7e9991b9708ef76804c"
 dependencies = [
  "async-graphql",
  "borsh",
@@ -6712,9 +6712,9 @@ dependencies = [
 
 [[package]]
 name = "known-types-github"
-version = "0.2.0"
+version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b58debdf8ae9b5fe6ad77ff27b5afdd7cc48cd00b4774e65f431df0cad2d0a72"
+checksum = "67c43bfce098fe016adb81a09c17088b301d143663b4db50b48bed1efcfa6141"
 dependencies = [
  "async-graphql",
  "borsh",
@@ -6743,9 +6743,9 @@ dependencies = [
 
 [[package]]
 name = "known-types-instagram"
-version = "0.2.0"
+version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2ae37bca92129e094969083e90902596dde49471164016ec10cf4b75ba92f4d8"
+checksum = "914145c7d5d3677c26004e8d3ff63877f53705d8b8cdf5154de313b2ec6b9c1d"
 dependencies = [
  "async-graphql",
  "borsh",
@@ -6774,9 +6774,9 @@ dependencies = [
 
 [[package]]
 name = "known-types-linkedin"
-version = "0.2.0"
+version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1f880c45c4d3e326a5e74f0532f1df79a1c0448f0b08e4ee99c6bbc6feb6b5ec"
+checksum = "e14e17d8347fc2f2081e67b73ea085116719a00c54b96f14bd6bab702268d20b"
 dependencies = [
  "async-graphql",
  "borsh",
@@ -6806,9 +6806,9 @@ dependencies = [
 
 [[package]]
 name = "known-types-luma"
-version = "0.2.0"
+version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d1cb4528cb01ed7a81292c275c9d54e414fd1702b8ba645e366e4562726b563b"
+checksum = "e6319bf04198653a9e5524a77217f251b04c2fd0f931cf5d49902b869ce8f5ee"
 dependencies = [
  "async-graphql",
  "borsh",
@@ -6833,9 +6833,9 @@ dependencies = [
 
 [[package]]
 name = "known-types-telegram"
-version = "0.2.0"
+version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6b57ea67dab22333d7f19768bdd0479bec2069644979cdd4c2894f22d4a359a8"
+checksum = "d0b21f690b0c3c3d22c72281924077c253094c5779a08ec5748e7f1bf19e8196"
 dependencies = [
  "async-graphql",
  "borsh",
@@ -6864,9 +6864,9 @@ dependencies = [
 
 [[package]]
 name = "known-types-x"
-version = "0.2.0"
+version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "feddfa52d9866ed1eda5e73d2f0a618764e51770ba50df41066bc52a6ee423a4"
+checksum = "6f8aceb99f8e0dcdee8a0dc68a57bfdfc34283c1ff878169fb4bfa025f33286e"
 dependencies = [
  "async-graphql",
  "borsh",

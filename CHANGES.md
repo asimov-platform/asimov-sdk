@@ -20,6 +20,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - asimov-keyring: `Keyring::builder` takes a `KeyringBackend`, which
   `ASIMOV_KEYRING_BACKEND` does not override and which never falls back to
   another, so that an application can keep its secrets out of files
+- asimov-social: `XId`, `GithubId`, `InstagramId`, `LinkedinId`, `LumaId`,
+  and `TelegramId` name accounts by the IDs that their platforms give them,
+  from `known-types` 0.2.1
 
 ### Fixed
 - asimov-social: `YoutubeHandle` accepts combining marks, as handles in
