@@ -75,7 +75,7 @@ windows-native-keyring-store = { version = "1.1", optional = true }
 [target.'cfg(target_os = "linux")'.dependencies]
 bs58 = { workspace = true, optional = true }
 secret-service = { version = "5", default-features = false, optional = true }
-zbus = { version = "5", default-features = false, optional = true }
+zbus = { version = "6", default-features = false, optional = true }
 zbus-secret-service-keyring-store = { version = "1.0", features = ["rt-async-io-crypto-rust"], optional = true }
 
 [dev-dependencies]
