@@ -4,9 +4,9 @@
 //! [`LumaHandle`] and [`LumaId`].
 //!
 //! Use those types for Luma-specific data, or wrap the handle in
-//! [`SocialHandle::Luma`](crate::SocialHandle::Luma) when working across
-//! platforms. [`SocialHandle::luma`](crate::SocialHandle::luma) parses
-//! a handle directly into the platform-tagged representation.
+//! [`SocialHandle::Luma`] when working across platforms.
+//! [`SocialHandle::luma`](crate::SocialHandle::luma) parses a handle directly
+//! into the platform-tagged representation.
 //!
 //! Available with the `luma` feature, which is enabled by default.
 //!

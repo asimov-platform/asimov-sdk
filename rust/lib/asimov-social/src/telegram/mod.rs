@@ -4,9 +4,9 @@
 //! [`TelegramHandle`] and [`TelegramId`].
 //!
 //! Use those types for Telegram-specific data, or wrap the handle in
-//! [`SocialHandle::Telegram`](crate::SocialHandle::Telegram) when working across
-//! platforms. [`SocialHandle::telegram`](crate::SocialHandle::telegram) parses
-//! a handle directly into the platform-tagged representation.
+//! [`SocialHandle::Telegram`] when working across platforms.
+//! [`SocialHandle::telegram`](crate::SocialHandle::telegram) parses a handle
+//! directly into the platform-tagged representation.
 //!
 //! Available with the `telegram` feature, which is enabled by default.
 //!

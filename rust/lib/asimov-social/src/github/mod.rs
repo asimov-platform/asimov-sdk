@@ -4,9 +4,9 @@
 //! [`GithubHandle`] and [`GithubId`].
 //!
 //! Use those types for GitHub-specific data, or wrap the handle in
-//! [`SocialHandle::Github`](crate::SocialHandle::Github) when working across
-//! platforms. [`SocialHandle::github`](crate::SocialHandle::github) parses
-//! a handle directly into the platform-tagged representation.
+//! [`SocialHandle::Github`] when working across platforms.
+//! [`SocialHandle::github`](crate::SocialHandle::github) parses a handle
+//! directly into the platform-tagged representation.
 //!
 //! Available with the `github` feature, which is enabled by default.
 //!

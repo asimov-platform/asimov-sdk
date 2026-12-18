@@ -4,9 +4,9 @@
 //! [`LinkedinHandle`] and [`LinkedinId`].
 //!
 //! Use those types for LinkedIn-specific data, or wrap the handle in
-//! [`SocialHandle::Linkedin`](crate::SocialHandle::Linkedin) when working across
-//! platforms. [`SocialHandle::linkedin`](crate::SocialHandle::linkedin) parses
-//! a handle directly into the platform-tagged representation.
+//! [`SocialHandle::Linkedin`] when working across platforms.
+//! [`SocialHandle::linkedin`](crate::SocialHandle::linkedin) parses a handle
+//! directly into the platform-tagged representation.
 //!
 //! Available with the `linkedin` feature, which is enabled by default.
 //!
