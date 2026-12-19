@@ -215,7 +215,8 @@
 //! executor's base URL selects the remote service.
 //!
 //! Both adapters send the request's Serde representation as `application/json`
-//! and advertise `Accept: application/jsonl`. They use ordinary JSON
+//! and advertise `Accept: application/jsonl` and `Accept-Encoding: gzip`
+//! (see below). They use ordinary JSON
 //! serialization; enabling `jcs` does not change the HTTP body encoding.
 //! The request types document their JSON representation and omission rules.
 //!
@@ -248,7 +249,8 @@
 //! [`Executor::with_response_verifier`] supplies an explicit key and policy.
 //! Verification preserves frames, including trailers. JSONL batches are provisional
 //! until EOF; an integrity failure is a terminal stream error. Validation time
-//! is response-header receipt. Content coding is not automatically decoded.
+//! is response-header receipt. Gzip content is decoded after verification,
+//! which covers it as sent.
 //!
 //! [`Executor::check`] sends a signed, empty `OPTIONS` request to the original
 //! service URL and requires a verified successful response. It discovers the
@@ -265,6 +267,12 @@
 //! the stream to EOF to observe these failures. Transport completion does not
 //! establish an application-level success outcome. Dropping the stream releases
 //! the response, without promising cancellation of work on the remote server.
+//!
+//! Requests accept gzip alone, which a response may then be in, verified or not:
+//! one in no coding could reach the client changed by a proxy that asks the
+//! service for gzip whatever the client accepts, as Cloudflare does, and then
+//! decompresses it. A response in any other content coding is
+//! [`Error::Decoding`] at startup, and invalid gzip a terminal stream error.
 //!
 //! HTTP 429 responses return [`Error::RateLimited`]. [`Error::retry_after`]
 //! exposes the server's delay in seconds or as an HTTP date, including during
@@ -304,7 +312,7 @@ use alloc::{boxed::Box, format, string::String, sync::Arc};
 use asimov_flow::BatchStream;
 use asimov_http::reqwest::{
     self, Client, Request, Url,
-    header::{ACCEPT, CONTENT_LENGTH, HeaderValue},
+    header::{ACCEPT, ACCEPT_ENCODING, CONTENT_LENGTH, HeaderValue},
 };
 use asimov_http::{
     Component, Message, REQUEST_SIGNATURE_TAG, SignatureInput, SignatureParams, Signer,
@@ -398,6 +406,9 @@ pub enum Error {
     /// HTTP digest/signature construction or terminal verification failure.
     #[error(transparent)]
     Integrity(#[from] asimov_http::Error),
+    /// The response is in a content coding other than gzip, or isn't valid gzip.
+    #[error(transparent)]
+    Decoding(#[from] asimov_http::body::CodingError),
     /// Remote identity discovery or revalidation failed.
     #[error("failed to discover remote public key: {0}")]
     RemoteKey(#[source] Arc<dyn core::error::Error + Send + Sync>),
@@ -860,10 +871,11 @@ impl Executor {
         }
         rate_limit::check(&response)?;
         let response = response.error_for_status()?;
+        use asimov_http::body::{BodyError, DecodingBody, DecodingError, VerifyingBody};
+        use http_body_util::BodyExt as _;
+        let response: asimov_http::http::Response<reqwest::Body> = response.into();
         if let Some(verifier) = verifier {
-            use asimov_http::body::{BodyError, VerifyingBody};
-            use http_body_util::BodyExt as _;
-            let response: asimov_http::http::Response<reqwest::Body> = response.into();
+            // Decode only what the verifier has hashed as it was sent.
             let response = VerifyingBody::response(
                 response,
                 request_context,
@@ -871,21 +883,33 @@ impl Executor {
                 SignatureParams::now()?,
             )?;
             return Ok(timeouts::batches(
-                response.into_body().into_data_stream().map(|chunk| {
-                    chunk.map_err(|error| match error {
-                        BodyError::Inner(error) => Error::Http(error),
-                        BodyError::Integrity(error) => Error::Integrity(error),
-                    })
-                }),
+                DecodingBody::response(response)?
+                    .into_body()
+                    .into_data_stream()
+                    .map(|chunk| {
+                        chunk.map_err(|error| match error {
+                            DecodingError::Inner(BodyError::Inner(error)) => Error::Http(error),
+                            DecodingError::Inner(BodyError::Integrity(error)) => {
+                                Error::Integrity(error)
+                            },
+                            DecodingError::Coding(error) => Error::Decoding(error),
+                        })
+                    }),
                 self.batching,
                 self.timeouts.body_idle,
                 total,
             ));
         }
         Ok(timeouts::batches(
-            response
-                .bytes_stream()
-                .map(|chunk| chunk.map_err(Error::from)),
+            DecodingBody::response(response)?
+                .into_body()
+                .into_data_stream()
+                .map(|chunk| {
+                    chunk.map_err(|error| match error {
+                        DecodingError::Inner(error) => Error::Http(error),
+                        DecodingError::Coding(error) => Error::Decoding(error),
+                    })
+                }),
             self.batching,
             self.timeouts.body_idle,
             total,
@@ -918,6 +942,8 @@ impl Executor {
             .client
             .post(url)
             .header(ACCEPT, "application/jsonl")
+            // Unsigned, as a proxy, such as Cloudflare, may rewrite it.
+            .header(ACCEPT_ENCODING, asimov_http::body::ACCEPTED_CODINGS)
             .bearer_auth(self.api_token.expose_secret())
             .json(request)
             .build()?;

@@ -28,6 +28,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   from `known-types` 0.2.1
 
 ### Fixed
+- asimov-remote: requests accept gzip, and a gzip response is decoded after
+  its verification, so that a response verifies behind a proxy that asks the
+  service for gzip and decompresses it for other clients, as Cloudflare does
 - asimov-social: `YoutubeHandle` accepts combining marks, as handles in
   scripts such as Hindi have, and compares handles ignoring case, as
   YouTube does

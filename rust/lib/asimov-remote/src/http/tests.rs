@@ -308,6 +308,7 @@ async fn patterns_post_authenticated_json_and_stream_raw_batches_before_eof() {
         assert!(headers.starts_with(&format!("post /api/{endpoint} http/1.1\r\n")));
         assert!(headers.contains("\r\nauthorization: bearer test-token"));
         assert!(headers.contains("\r\naccept: application/jsonl"));
+        assert!(headers.contains("\r\naccept-encoding: gzip\r\n"));
         assert!(headers.contains("\r\ncontent-type: application/json"));
         assert_eq!(serde_json::from_str::<Value>(body).unwrap(), expected);
 
@@ -331,6 +332,76 @@ async fn patterns_post_authenticated_json_and_stream_raw_batches_before_eof() {
             vec![b"\xfftail".as_slice()]
         );
         assert!(records.next().await.is_none());
+        server.await.unwrap();
+    }
+}
+
+/// `content` in gzip, split in two, to send as a response's two chunks.
+fn gzip(content: &[u8]) -> (&'static [u8], &'static [u8]) {
+    use std::io::Write as _;
+    let mut encoder = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
+    encoder.write_all(content).unwrap();
+    let gzip = Vec::leak(encoder.finish().unwrap());
+    gzip.split_at(gzip.len() / 2)
+}
+
+#[tokio::test]
+async fn gzip_responses_are_decoded_and_other_codings_are_startup_errors() {
+    let (first, last) = gzip(b"{}\n[]\n");
+    let (url, _request, resume, server) =
+        http1_server_with_headers(200, "Content-Encoding: gzip\r\n", first, last).await;
+    let executor = Executor::new(url, Some("token")).unwrap();
+    let mut records = timeout(DEADLINE, executor.post_jsonl("fetch", &json!({})))
+        .await
+        .unwrap()
+        .unwrap();
+    resume.send(()).unwrap();
+    let mut lines = Vec::new();
+    while let Some(batch) = timeout(DEADLINE, records.next()).await.unwrap() {
+        lines.extend(batch.unwrap().lines().map(<[u8]>::to_vec));
+    }
+    assert_eq!(lines, [b"{}\n".to_vec(), b"[]\n".to_vec()]);
+    server.await.unwrap();
+
+    // Truncated gzip fails at its end:
+    let (url, _request, resume, server) =
+        http1_server_with_headers(200, "Content-Encoding: gzip\r\n", first, b"").await;
+    let executor = Executor::new(url, Some("token")).unwrap();
+    let mut records = timeout(DEADLINE, executor.post_jsonl("fetch", &json!({})))
+        .await
+        .unwrap()
+        .unwrap();
+    resume.send(()).unwrap();
+    let mut failure = None;
+    while let Some(batch) = timeout(DEADLINE, records.next()).await.unwrap() {
+        if let Err(error) = batch {
+            failure = Some(error);
+        }
+    }
+    assert!(matches!(
+        failure,
+        Some(Error::Decoding(asimov_http::body::CodingError::Gzip(_)))
+    ));
+    server.await.unwrap();
+
+    for coding in ["br", "zstd", "gzip, gzip"] {
+        let (url, _request, resume, server) =
+            http1_server_with_headers(200, &format!("Content-Encoding: {coding}\r\n"), b"x", b"")
+                .await;
+        let executor = Executor::new(url, Some("token")).unwrap();
+        let result = timeout(DEADLINE, executor.post_jsonl("fetch", &json!({})))
+            .await
+            .unwrap();
+        assert!(
+            matches!(
+                result,
+                Err(Error::Decoding(
+                    asimov_http::body::CodingError::Unsupported(_)
+                ))
+            ),
+            "{coding}"
+        );
+        drop(resume);
         server.await.unwrap();
     }
 }

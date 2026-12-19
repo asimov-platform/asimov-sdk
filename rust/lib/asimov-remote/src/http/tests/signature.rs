@@ -13,7 +13,7 @@ use core::{
     pin::Pin,
     task::{Context, Poll},
 };
-use http_body_util::BodyExt as _;
+use http_body_util::{BodyExt as _, Full};
 use hyper::{
     Request, Response, Version,
     body::{Body, Frame, Incoming},
@@ -281,5 +281,93 @@ async fn reqwest_verifies_streamed_trailers_over_http1_and_http2() {
             server.abort();
             let _ = server.await;
         }
+    }
+}
+
+#[tokio::test]
+async fn gzip_responses_verify_as_sent_and_decode_after() {
+    // As sent, and as a proxy delivers it that decompresses it and drops its
+    // `Content-Encoding`, as Cloudflare does for a client that doesn't accept
+    // gzip:
+    for decompressed in [false, true] {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let key = SecretKey::from_bytes(&[2; 32]);
+        let components = vec![
+            Component::new("@status").unwrap(),
+            Component::new("content-type").unwrap(),
+            Component::new("content-encoding").unwrap(),
+            Component::trailer("content-digest").unwrap(),
+        ];
+        let verifier = Verifier::new(
+            key.public(),
+            &key_id(&key.public()),
+            "s",
+            VerificationPolicy::new(components.clone()),
+        )
+        .unwrap();
+        let executor = Executor::new(format!("http://{address}/api"), Some("token"))
+            .unwrap()
+            .with_response_verifier(verifier);
+        let (first, last) = gzip(b"{}\n[]\n");
+        let server = tokio::spawn(async move {
+            let (socket, _) = listener.accept().await.unwrap();
+            let service = service_fn(move |request: Request<Incoming>| {
+                let key = key.clone();
+                let components = components.clone();
+                async move {
+                    assert_eq!(request.headers()["accept-encoding"], "gzip");
+                    let input = SignatureInput::new(
+                        components,
+                        SignatureParams::fresh(&key.public(), "response-test").unwrap(),
+                    )
+                    .unwrap();
+                    let signer = Signer::new(key, "s", input).unwrap();
+                    let response = Response::builder()
+                        .header("content-type", "application/jsonl")
+                        .header("content-encoding", "gzip")
+                        .body(Full::new(Bytes::from([first, last].concat())))
+                        .unwrap();
+                    let mut response =
+                        SigningBody::response(response, None, Some(signer), FieldSection::Trailers)
+                            .unwrap();
+                    if decompressed {
+                        response.headers_mut().remove("content-encoding");
+                    }
+                    Ok::<_, Infallible>(response.map(|body| {
+                        body.map_frame(move |frame| match frame.into_data() {
+                            Ok(_) if decompressed => Frame::data(Bytes::from_static(b"{}\n[]\n")),
+                            Ok(data) => Frame::data(data),
+                            Err(frame) => frame,
+                        })
+                    }))
+                }
+            });
+            let _ = hyper::server::conn::http1::Builder::new()
+                .serve_connection(TokioIo::new(socket), service)
+                .await;
+        });
+        let mut stream = timeout(
+            DEADLINE,
+            executor.post_jsonl("fetch", &json!({"url": "example:"})),
+        )
+        .await
+        .unwrap()
+        .unwrap();
+        let (mut lines, mut failure) = (Vec::new(), None);
+        while let Some(batch) = timeout(DEADLINE, stream.next()).await.unwrap() {
+            match batch {
+                Ok(batch) => lines.extend(batch.lines().map(<[u8]>::to_vec)),
+                Err(error) => failure = Some(error),
+            }
+        }
+        if decompressed {
+            assert!(matches!(failure, Some(Error::Integrity(_))));
+        } else {
+            assert!(failure.is_none(), "{failure:?}");
+            assert_eq!(lines, [b"{}\n".to_vec(), b"[]\n".to_vec()]);
+        }
+        server.abort();
+        let _ = server.await;
     }
 }
