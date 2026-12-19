@@ -82,7 +82,7 @@ edky = { version = "0.1.1", default-features = false }
 iroh = { version = "1.4", default-features = false }
 iroh-base = { version = "1.4", default-features = false }
 iroh-dns = { version = "1.4", default-features = false }
-iroh-blobs = { version = "0.104", default-features = false }
+iroh-blobs = { version = "0.105", default-features = false }
 iroh-gossip = { version = "0.101", default-features = false }
 iroh-metrics = { version = "1.0", default-features = false }
 iroh-services = { version = "2.0", default-features = false }
