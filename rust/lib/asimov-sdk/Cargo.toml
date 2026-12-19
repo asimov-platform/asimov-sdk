@@ -54,6 +54,7 @@ std = [
     "asimov-env?/std",
     "asimov-flow?/std",
     "asimov-http?/std",
+    "asimov-http?/gzip",
     "asimov-http?/integrity",
     "asimov-id?/std",
     "asimov-installer?/std",

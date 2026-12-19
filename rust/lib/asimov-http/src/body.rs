@@ -10,7 +10,9 @@
 //! HTTP/1.1 senders must use chunked framing and receivers must advertise
 //! `TE: trailers`; HTTP/2 carries trailing HEADERS directly. `SigningBody`
 //! removes Content-Length and declares its trailers before transmission.
-//! Content coding must happen before signing and decoding after verification.
+//! Content coding must happen before signing and decoding after verification:
+//! with the `gzip` feature, a client can wrap a `VerifyingBody` in a
+//! `DecodingBody` to do the latter.
 
 use crate::{
     ContentDigest, Error, FieldSection, Message, Signer, VerifiedSignature, Verifier, fields,
@@ -27,6 +29,11 @@ use http::{
 };
 use http_body::{Body, Frame, SizeHint};
 use sha2::{Digest as _, Sha256};
+
+#[cfg(feature = "gzip")]
+mod decoding;
+#[cfg(feature = "gzip")]
+pub use decoding::{ACCEPTED_CODINGS, CodingError, DecodingBody, DecodingError};
 
 /// A source-body failure or terminal integrity failure.
 #[derive(Debug, thiserror::Error)]

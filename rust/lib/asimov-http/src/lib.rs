@@ -12,6 +12,8 @@
 //! - `integrity` (default): signatures, message contexts, and body adapters;
 //!   implies `std`. Callers previously using only `std` must enable `integrity`
 //!   to retain these APIs.
+//! - `gzip` (default): `body::DecodingBody`, which decodes gzip content after
+//!   verification; implies `integrity`.
 //! - `proxy`: proxy options, URL validation, and proxy errors with `no_std` and
 //!   alloc support.
 //! - `system-proxy`: origin-scoped environment/native discovery; implies `std`

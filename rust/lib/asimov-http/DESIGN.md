@@ -13,6 +13,8 @@ timeouts, and connection-pool ownership remain with callers.
 - `integrity` bundles the existing signature, field, and body APIs and enables
   `std`. It is included in `all` and the default features. Direct consumers
   previously requesting only `std` must now request `integrity` for these APIs.
+- `gzip` adds `DecodingBody`, a client's gzip decoder after verification, with
+  `flate2`'s Rust backend. It enables `integrity` and is in `all`.
 - `proxy` adds alloc-only options, URL validation, and dedicated proxy errors.
 - `system-proxy` adds std-dependent native/environment discovery. It does not
   activate signature/key dependencies or an HTTP client backend.
@@ -24,7 +26,8 @@ timeouts, and connection-pool ownership remain with callers.
   connector protocols, TLS, timeouts, and pools.
 - Remote re-exports the shared options and maps proxy errors to its existing
   variants. Its `TransportOptions`, timeouts, and execution lifecycle stay local.
-- The SDK forwards `std,http` to `integrity` for compatibility; `http-proxy` and
+- The SDK forwards `std,http` to `integrity` and `gzip`, as the defaults have
+  them; `http-proxy` and
   `http-client` expose proxy capabilities. With defaults disabled, those flags
   can be used without the SDK's `std`/integrity bundle.
 
@@ -108,6 +111,14 @@ data, not against the partial/empty response body.
   parameters are fixed at stream creation. This lets long responses finish
   after their original validity window. A different timing profile can call the
   message-level verifier at its own validation instant.
+- `DecodingBody` decodes gzip content as it arrives, after `VerifyingBody` has
+  hashed it as sent. Its data is as provisional as what it decodes; trailers
+  follow the last of it. A proxy can change the coding of a response that the
+  client accepts in another or none, as Cloudflare asks every origin for gzip
+  and decompresses it for a client that doesn't accept that; such a client
+  asks for gzip alone (`ACCEPTED_CODINGS`), which the server must apply itself
+  before it digests the content. Other codings, more than one, and invalid,
+  truncated, or trailing gzip data fail: decoding never bypasses verification.
 - These adapters work with non-`Sync`, pinned bodies, including Axum bodies.
   Body errors and trailer frames must survive any intervening transport adapter.
 

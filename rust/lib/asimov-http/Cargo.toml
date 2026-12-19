@@ -16,7 +16,7 @@ publish.workspace = true
 
 [features]
 default = ["all", "std"]
-all = ["integrity"]
+all = ["gzip", "integrity"]
 std = [
     "base64/std", "sha2/std", "thiserror?/std",
     "bytes?/std", "url?/std",
@@ -26,6 +26,7 @@ integrity = [
     "dep:bs58", "dep:bytes", "bytes/std",
     "dep:getrandom", "dep:http", "dep:http-body", "dep:sfv", "dep:url",
 ]
+gzip = ["integrity", "dep:flate2", "flate2/rust_backend"]
 proxy = ["dep:thiserror", "dep:url"]
 system-proxy = ["std", "proxy", "dep:percent-encoding", "dep:plist", "dep:proxy-watch", "dep:system-configuration", "dep:windows-registry"]
 reqwest = ["system-proxy", "dep:reqwest", "reqwest/socks", "reqwest/stream", "reqwest/http2", "dep:tokio", "tokio/rt"]
@@ -38,6 +39,7 @@ thiserror = { workspace = true, optional = true }
 iroh-base = { workspace = true, features = ["key"], optional = true }
 bs58 = { workspace = true, optional = true }
 bytes = { workspace = true, optional = true }
+flate2 = { workspace = true, optional = true }
 getrandom = { workspace = true, optional = true }
 http = { workspace = true, optional = true }
 http-body = { workspace = true, optional = true }

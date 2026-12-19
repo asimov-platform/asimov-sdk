@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 ### Added
+- asimov-http: `body::DecodingBody` decodes a gzip response after
+  `VerifyingBody` verifies it as sent, under the new `gzip` feature, which is
+  enabled by default
 - asimov-id: `PublicKey::to_iri` and `PublicKeyEncoding::Iri` give a key's
   IRI, `asimov://` followed by the key in Base58, to name it in RDF
 - asimov-keyring: `Keyring::set_secret`, `get_secret`, and `delete_secret`
